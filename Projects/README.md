@@ -2,6 +2,16 @@
 
 这里是 LuaWAG 的“文件夹卡带”目录。
 
+当前卡带：
+
+```text
+Begin              启动画面
+SeedGame           弹幕 ACT 示例
+WordAdvSeedGame    文字冒险示例
+```
+
+文字冒险示例使用的增强库在仓库根的 `Lumis/WordAdvGamelib/`。
+
 ## 先把卡带主机说明白
 
 老式卡带主机是这样的：
