@@ -36,7 +36,7 @@ It is suitable for games whose rules are defined by the author—from text adven
   Lua scripts can be reloaded while the game is running. The companion blueprint console, node inspector, and performance/error data protocols target real development work, not demo screenshots.
 
 - **Windows-first, portable technology stack.**  
-  The currently tested platform is Windows 11. The SDL3 / OpenGL / LuaJIT stack leaves room for ports to other desktop platforms, but those platforms have not been verified and no compatibility is promised.
+  Windows 11 remains the primary target. A Linux x86-64 validation build has also been completed in WSL2 on Ubuntu 26.04; Linux is still a validation path, not a Release target. The SDL3 / OpenGL / LuaJIT stack leaves room for more ports, but macOS and other platforms have not been verified.
 
 ## Download Releases
 
@@ -166,12 +166,45 @@ All three should point to `C:\msys64\ucrt64\bin`.
 CMake caches configuration.  
 If it was previously configured with the wrong arguments, deleting `build/Release` and configuring again is usually faster than fighting the cache.
 
+### 5. Linux / WSL2
+
+A Linux x86-64 validation build has also been completed inside **Ubuntu 26.04 on WSL2**.  
+That build used the system **SDL3 3.4**, **LuaJIT 2.1** and the desktop OpenGL shared libraries.
+
+```bash
+cmake -S . -B build/linux-release -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DWAG_NO_EXTERNAL_DEPS=OFF
+
+cmake --build build/linux-release \
+  --target LuaWAG wag_deploy_runtime package_root_probe
+```
+
+The Linux validation tree also used a package-root probe to check the install root, X11 backend, GL core profile and pixels. That probe lives in the validation tree; if your checkout does not have `package_root_probe` or `tests/run_package_root.py`, build `LuaWAG` and `wag_deploy_runtime` and skip the probe step.
+
+WSL2 graphics are provided by WSLg. Treat the `renderer` value printed by the engine as the source of truth for the device and driver. In the validation run, `GALLIUM_DRIVER=d3d12` was used to select the WSLg GPU driver for the test process.
+
+For SDL swap tracing, make a separate Release build with:
+
+```bash
+-DWAG_DEVTOOLS_TRACE=ON
+```
+
+Then run the example with `--trace`. This checks the SDL swap return values for 30 frames.
+
+The SeedGame long replay uses Fontconfig and a single font file. On Ubuntu, the validation environment installed `fonts-droid-fallback` for the font fallback path.
+
+Linux remains a validation target for now. There is no Linux Release package, and native Linux outside WSL2, macOS, Windows ARM and 32-bit builds are not officially supported.
+
 ## Platform Support
 
-So far the project has only been built on Windows 11 x86_64.  
-There are no Linux or macOS packages, and no ARM or 32-bit builds.
+Windows 11 x86_64 remains the primary target.  
+There are no Linux, macOS or ARM Release packages, and no 32-bit builds.
 
-The only machine configuration I have actually built on is:
+A Linux x86-64 validation build has also been completed on **Ubuntu 26.04 inside WSL2**.  
+That run built and launched the engine with the system SDL3 3.4, LuaJIT 2.1 and desktop OpenGL libraries. This is validation work, not a Linux release.
+
+The machine configuration I have built on directly is:
 
 - OS: Windows 11 x86_64
 - CPU: AMD Ryzen 7 PRO 8845HS w/ Radeon 780M Graphics
@@ -182,6 +215,7 @@ Besides my own machine, the bullet-hell action game sample has also been tested 
 - OS
         Windows 10 x86_64
         Windows 11 x86_64
+        Ubuntu 26.04 x86_64 on WSL2 (validation)
 - CPU
         Intel64 Family 6
         AMD64 Family 23
@@ -192,19 +226,20 @@ Besides my own machine, the bullet-hell action game sample has also been tested 
         NVIDIA GeForce RTX 3060 Laptop
         NVIDIA GeForce RTX 4060 Laptop
         AMD Radeon(TM) Graphics
+        WSLg virtual GPU (validation)
 
 
-The build environment is MSYS2 UCRT64.  
+The Windows build environment is MSYS2 UCRT64.  
 Windows 10 runs normally, but it is not the primary support target. Windows 11 remains the primary target.
-Linux, macOS and Windows ARM have not been built or run.
+
+The Linux path is early validation, not a supported release target yet. Native Linux outside WSL2, macOS, Windows ARM and 32-bit builds have not been validated.
 
 Rendering requires **OpenGL 3.3 core**.  
 Normal desktop GPUs should be fine, but old integrated GPUs, outdated drivers, virtual machines and software rendering in Remote Desktop are not guaranteed.
 If context creation fails, the engine reports an L4-level error in the log instead of pretending to run.
 
 The technology stack itself is cross-platform: SDL3 handles window/input/audio, OpenGL handles rendering, and LuaJIT handles scripting.  
-The platform layer, however, is still Windows-specific: executable paths, DPI, window notices and file path handling all contain Win32 code.  
-So Linux/macOS is not just "swap the compiler"; some porting work is required. macOS also has to deal with OpenGL 3.3 being deprecated.
+The Linux validation path is still early; platform-specific details around executable lookup, DPI, window notices and file paths still need work. macOS also has to deal with OpenGL 3.3 being deprecated.
 
 Two more things:
 - Put the engine in a writable directory, not in a location such as Program Files.
@@ -280,7 +315,7 @@ LuaWAG 不试图替开发者决定“世界应该是什么样”。重力、维�
   游戏运行中可以重载 Lua 脚本；配套的蓝图控制台、结点检查器、性能与错误数据协议，面向的是实际开发过程，而不是演示截图。
 
 - **Windows-first，技术栈可移植。**  
-  当前实测平台是 Windows 11；SDL3 / OpenGL / LuaJIT 的技术栈为其他桌面平台保留了移植空间，但没有经过验证，也不做兼容性承诺。
+  Windows 11 仍是首要目标。另有一份 Linux x86-64 验证构建，环境是 WSL2 + Ubuntu 26.04；Linux 目前仍是验证路径，不是 Release 目标。SDL3 / OpenGL / LuaJIT 的技术栈为更多平台保留了空间，但 macOS 和其他平台还没有经过验证。
 
 ## 下载 Release
 
@@ -410,12 +445,49 @@ which ninja
 CMake 会缓存配置。  
 如果之前用错参数配置过，直接删掉 `build/Release` 重新来，通常比和缓存搏斗快。
 
+### 5. Linux / WSL2
+
+这次还有一份 Linux x86-64 的验证构建，环境是 **Windows 上的 WSL2 + Ubuntu 26.04**。  
+用的是系统自带的 **SDL3 3.4**、**LuaJIT 2.1** 和桌面 OpenGL 共享库。
+
+```bash
+cmake -S . -B build/linux-release -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DWAG_NO_EXTERNAL_DEPS=OFF
+
+cmake --build build/linux-release \
+  --target LuaWAG wag_deploy_runtime package_root_probe
+```
+
+Linux 验证环境另有一个包外探针，用来核对安装根、X11 后端、GL core profile 和像素。  
+这个探针在验证分支里；当前 checkout 如果没有 `package_root_probe` 或 `tests/run_package_root.py`，只构建 `LuaWAG` 和 `wag_deploy_runtime` 即可，跳过探针。
+
+WSL2 的图形设备由 WSLg 提供。设备和驱动以引擎实际输出的 `renderer` 为准。  
+验证时通过 `GALLIUM_DRIVER=d3d12` 给测试进程选择 WSLg 的 GPU 驱动。
+
+想检查 SDL 交换返回值，可以另建一个 Release，加上：
+
+```bash
+-DWAG_DEVTOOLS_TRACE=ON
+```
+
+启动示例时加 `--trace`，会检查 30 帧的 SDL 交换返回值。
+
+SeedGame 的长回放会走 Fontconfig 和单个字体文件。  
+Ubuntu 验证环境安装了 `fonts-droid-fallback` 作为字体回退。
+
+Linux 目前是验证目标，不是发行目标。  
+没有 Linux Release 包；WSL2 之外的原生 Linux、macOS、Windows ARM 和 32 位构建都还没有官方支持。
+
 ## 平台支持
 
-当前只构建过 Windows 11 x86_64。  
-没有 Linux 包，没有 macOS 包，也没有 ARM 或 32 位版本。
+Windows 11 x86_64 依然是首要支持目标。  
+目前没有 Linux、macOS 或 ARM 的 Release 包，也没有 32 位版本。
 
-我实际构建过的机器配置只有：
+另外完成过一次 Linux x86-64 验证构建，环境是 **WSL2 里的 Ubuntu 26.04**。  
+那次用系统 SDL3 3.4、LuaJIT 2.1 和桌面 OpenGL 库完成了构建与启动。它属于验证，不是 Linux 发行版。
+
+我实际构建过的机器配置：
 
 - 系统：Windows 11 x86_64
 - CPU：AMD Ryzen 7 PRO 8845HS w/ Radeon 780M Graphics 
@@ -426,6 +498,7 @@ CMake 会缓存配置。
 - 系统
         Windows 10 x86_64
         Windows 11 x86_64
+        Ubuntu 26.04 x86_64 on WSL2（验证）
 - CPU
         Intel64 Family 6
         AMD64 Family 23
@@ -436,29 +509,31 @@ CMake 会缓存配置。
         NVIDIA GeForce RTX 3060 Laptop
         NVIDIA GeForce RTX 4060 Laptop
         AMD Radeon(TM) Graphics
+        WSLg virtual GPU（验证）
 
 
-构建环境是 MSYS2 UCRT64。  
-Windows 10 能正常跑，但不是首要支持方向。首要方向依然是Windows 11。
-Linux、macOS、Windows ARM 目前都没构建过，也没跑过。
+Windows 构建环境是 MSYS2 UCRT64。  
+Windows 10 能正常跑，但不是首要支持方向。首要方向依然是 Windows 11。
+
+Linux 目前还是早期验证，不是受支持的发行目标。  
+WSL2 之外的原生 Linux、macOS、Windows ARM 和 32 位构建都还没有验证。
 
 渲染要求是 **OpenGL 3.3 core**。  
-正常桌面显卡基本没问题，但老集显、旧驱动、虚拟机和远程桌面里的软件渲染不保证能起来。
+正常桌面显卡基本没问题，但老集显、旧驱动、虚拟机和远程桌面里的软件渲染不保证能起来。  
 上下文创建失败时引擎会直接在日志里报 L4 级错误，不会假装自己在跑。
 
 技术栈本身是能跨平台的：SDL3 管窗口/输入/音频，OpenGL 管渲染，LuaJIT 管脚本。  
-但平台层现在还是 Windows 的：exe 路径、DPI、窗口提示条、文件路径处理，都有 Win32 代码。  
-所以 Linux/macOS 不是“换个编译器”就能跑，需要做一些移植工作。macOS 还要额外面对 OpenGL 3.3 已被弃用这件事。
+Linux 验证路径还很早期，exe 路径、DPI、窗口提示条、文件路径等平台细节仍需继续收口。macOS 还要额外面对 OpenGL 3.3 已被弃用这件事。
 
 另外两件事：
-- 请把引擎放在可写目录，别放 Program Files等位置
+- 请把引擎放在可写目录，别放 Program Files 等位置  
   日志、rep、调试文件要写盘
 
-- exe 没有代码签名
+- exe 没有代码签名  
   首次运行可能弹 SmartScreen，属于正常现象
 
 
-如果你在别的平台上尝试构建，欢迎把系统版本、编译器、SDL3 版本和完整日志发来。  
+如果你在别的平台上尝试构建，欢迎把系统版本、编译器、SDL3 版本和完整日志发来。
 
 ## 联系方式
 
