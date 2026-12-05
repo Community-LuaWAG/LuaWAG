@@ -87,10 +87,13 @@ lights_truncated
 - 光照统计字段名以 `light_` 前缀为准；不要用 `perf.containers` 等旧名字代替。
 - 本版不改变 Lua API 的调用方式。
 
-### 已知限制
+### 明确不做（不是待办）
 
-- 光照统计只覆盖 CPU 侧；没有 light pass / composite 的 GPU 时间。
-- 没有单灯阴影贴图占用、单灯剔除状态、单灯合成分摊。
+- 不做 light pass / composite 的 GPU 时间。
+- 不做单灯阴影贴图占用、单灯剔除状态、单灯合成分摊。
+
+### 当前版本限制
+
 - `lights` 是低频快照，不是逐帧逐灯数据。
 - 调用栈是 Lua 栈，不包含 native C 栈。
 
