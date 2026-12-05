@@ -173,26 +173,6 @@ void renderer::render_light_pass_() {
         gl_api::gen_vertex_arrays(1, &g_light.vao);
         gl_api::gen_buffers(1, &g_light.quad);
         gl_api::gen_buffers(1, &g_light.inst);
-    std::uint64_t fill = 0;
-    for (const light::light& l : lights_) {
-        const double r = (l.radius > 0.0f) ? (static_cast<double>(l.radius) * 0.5)
-                                            : (static_cast<double>(l.width) * 0.5);
-        fill += static_cast<std::uint64_t>(3.141592653589793 * r * r);
-    }
-    frame_fill_px_ += fill;
-    if (lights_.size() > frame_lights_max_) {
-        frame_lights_max_ = static_cast<std::uint32_t>(lights_.size());
-    }
-    {
-        const double ratio = light_fill_ratio_();
-        if (ratio > 32.0 && !warned_fill_) {
-            warned_fill_ = true;
-            new_over_fill_ = true;
-            log::warn("light", log::format("光图填充超过 32×",
-                                   "fill=" + std::to_string(ratio)));
-        }
-    }
-
         gl_api::bind_vertex_array(g_light.vao);
         const float quad[8] = {0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f};
         gl_api::bind_buffer(gl_api::array_buffer, g_light.quad);
@@ -222,6 +202,26 @@ void renderer::render_light_pass_() {
         }
         gl_api::bind_vertex_array(0);
         g_light.inst_ready = true;
+    }
+
+    std::uint64_t fill = 0;
+    for (const light::light& l : lights_) {
+        const double r = (l.radius > 0.0f) ? (static_cast<double>(l.radius) * 0.5)
+                                            : (static_cast<double>(l.width) * 0.5);
+        fill += static_cast<std::uint64_t>(3.141592653589793 * r * r);
+    }
+    frame_fill_px_ += fill;
+    if (lights_.size() > frame_lights_max_) {
+        frame_lights_max_ = static_cast<std::uint32_t>(lights_.size());
+    }
+    {
+        const double ratio = light_fill_ratio_();
+        if (ratio > 32.0 && !warned_fill_) {
+            warned_fill_ = true;
+            new_over_fill_ = true;
+            log::warn("light", log::format("光图填充超过 32×",
+                                   "fill=" + std::to_string(ratio)));
+        }
     }
 
     std::vector<float> data;
