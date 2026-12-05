@@ -262,7 +262,7 @@ For related information, see [NOTICE](./NOTICE.md).
 
 ### LuaWAGBluePrintController (BPC)
 
-Blueprint console.
+[Blueprint console](https://github.com/LingChingicecraft/LuaWAGBluePrintController/)
 
 ### LuminosaGraphNodeInspector (LGN)
 
@@ -546,7 +546,7 @@ Linux 验证路径还很早期，exe 路径、DPI、窗口提示条、文件路�
 
 ### LuaWAGBluePrintController（BPC）
 
-蓝图控制台。
+[蓝图控制台](https://github.com/LingChingicecraft/LuaWAGBluePrintController/)
 
 ### LuminosaGraphNodeInspector（LGN）
 
