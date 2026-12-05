@@ -5,6 +5,108 @@
 
 ---
 
+## 0.2.1 — 2026-12-05（更新）
+
+本版集中在两件事：把错误现场记录补到可定位，以及把光照统计补到可观察。  
+不改变正常游戏逻辑，新增的诊断字段均按可选字段处理。
+
+### 新增
+
+#### 错误现场与调用栈
+
+`errors.jsonl` 增加可选的现场字段：
+
+```text
+code
+hook
+phase
+source_line
+user_file / user_line / user_source_line
+stack
+stack_truncated
+```
+
+- 在脚本 `pcall` 边界和碰撞回调处抓取 Lua 调用栈。
+- 区分“实际抛错点”和“第一个 project 帧”，控制台可同时显示。
+- 栈最多 24 帧、总 JSON 约 8 KB；超出时置 `stack_truncated=true`。
+- 普通 L2、L3、L4 都尽量携带现场字段；旧记录没有这些字段仍可读取。
+
+#### 光照统计
+
+`perf_log.jsonl` 增加可选光照字段：
+
+```text
+light_lights
+light_occluders
+light_commits
+light_fill_ratio
+light_exposure
+light_bands
+light_cpu_ms
+light_mask_ms
+light_composite_ms
+lights
+lights_truncated
+```
+
+- `light_exposure`：当前全局曝光。
+- `light_bands`：本帧声明的带数量。
+- `lights`：约 1 Hz 的逐灯快照，最多 64 条；超出时 `lights_truncated=true`。
+- `light_cpu_ms`：本帧所有 `light.commit` 的 CPU 总耗时。
+- `light_mask_ms`：其中遮蔽图生成的 CPU 耗时。
+- `light_composite_ms`：其中光图合成到场景的 CPU 耗时。
+- 不导出 `light_pass_ms`；它由控制台按 `total - mask - composite` 推导，避免第二真相。
+
+`session.json` 增加可选光照容量：
+
+```json
+"light": { "cap": 4096, "bands": 64, "fill_k": 32 }
+```
+
+#### 光照示例工程
+
+- 新增 `DevelopProjects/LightPlatformer`，用于验证光照、遮挡和合成链路。
+
+### 变更
+
+- 光照填充率改为按帧累计；不再固定为 `0`，可以真实反映光图覆盖。
+- 错误 `stack` 与 `user_*` 字段属于可选扩展；错误去重键仍为 `(level, where, sentence)`，不加入源码和栈。
+- `perf_log` 继续逐帧写入，不为新字段新增独立日志文件。
+
+### 修复
+
+- 修复两盏以上灯叠加时后画的灯覆盖前灯的问题；光斑交叠处不再出现硬边。
+- 修复 `light_fill_ratio` 始终为 `0`，以及 fill/count 统计位于初始化分支内的问题。
+- 修复调用栈过长时的日志体积问题。
+- 修复碰撞回调路径没有调用栈的问题。
+
+### 兼容性
+
+- 新增诊断字段均按可选处理；旧引擎记录没有这些字段时，控制台应显示“—”，不得伪造 `0`。
+- `session.json.light` 是可选对象；旧控制台若把它判成“多出字段”，需要更新控制台校验器。
+- 光照统计字段名以 `light_` 前缀为准；不要用 `perf.containers` 等旧名字代替。
+- 本版不改变 Lua API 的调用方式。
+
+### 已知限制
+
+- 光照统计只覆盖 CPU 侧；没有 light pass / composite 的 GPU 时间。
+- 没有单灯阴影贴图占用、单灯剔除状态、单灯合成分摊。
+- `lights` 是低频快照，不是逐帧逐灯数据。
+- 调用栈是 Lua 栈，不包含 native C 栈。
+
+### 发行包
+
+仍只包含：
+
+```text
+Luminosa/Project   启动画面
+Luminosa/SeedGame  弹幕 ACT 示例
+Luminosa/Lumi
+Luminosa/WagLib
+```
+
+---
+
 ## 0.2.0 — 2026-11-25
 
 ### 新增
