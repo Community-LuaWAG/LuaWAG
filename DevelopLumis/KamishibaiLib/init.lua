@@ -123,6 +123,7 @@ function M.new(config)
     self.actors = {}
     self.scene = nil
     self.beat = nil
+    self.current_bg = nil
     self.speaker = ""
     self.beat_age = 0.0
 
@@ -161,7 +162,9 @@ function Stage:_enter_scene(index)
     self.beat_index = 0
 
     -- 结点切换：背景必然重新选择；音乐由 audio.lua 判断是否真的换曲。
-    self.background:set(scene.bg)
+    if self.background:set(scene.bg) then
+        self.current_bg = scene.bg
+    end
     audio.play_music(scene.music)
     self:_set_cast(scene.cast)
     self:_enter_beat(1)
@@ -179,8 +182,8 @@ function Stage:_enter_beat(index)
     self.beat_age = 0.0
 
     -- beat 可以换背景而**不**换结点；这是画种允许的。
-    if beat.bg ~= nil then
-        self.background:set(beat.bg)
+    if beat.bg ~= nil and self.background:set(beat.bg) then
+        self.current_bg = beat.bg
     end
 
     -- cast 一旦在 beat 给出，就替换当前阵容；不写则沿用 scene.cast。
@@ -236,7 +239,7 @@ end
 function Stage:draw()
     local fw, fh = wag.space.get_frame_size()
 
-    self.background:draw(self.scene and self.scene.bg, fw, fh, self.elapsed)
+    self.background:draw(self.current_bg, fw, fh, self.elapsed)
 
     for i = 1, #self.actors do
         portrait.draw(self.actors[i], fw, fh, self.frame)

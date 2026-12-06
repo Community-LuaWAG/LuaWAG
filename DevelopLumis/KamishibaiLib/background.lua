@@ -23,7 +23,7 @@ M.__index = M
 -- @param asset_dir 项目资源目录
 -- @param defs      { key = "shaders/xxx.glsl" }
 function M.new(asset_dir, defs)
-    local self = setmetatable({ handles = {}, active = nil }, M)
+    local self = setmetatable({ handles = {}, active = nil, warned = {} }, M)
     for key, rel in pairs(defs or {}) do
         local path = asset_dir .. "/" .. rel
         self.handles[key] = shader.load("kamishibai_bg_" .. key, path)
@@ -32,10 +32,21 @@ function M.new(asset_dir, defs)
 end
 
 --- 选择当前背景。
+-- key 不存在时保持旧背景并记一条警告；作者的拼写错误必须显式暴露。
 function M:set(key)
-    if key ~= nil and self.handles[key] ~= nil then
-        self.active = key
+    if key == nil then
+        return false
     end
+    if self.handles[key] == nil then
+        if not self.warned[key] then
+            self.warned[key] = true
+            wag.log.warn("Kamishibai 背景 key 不存在（" .. tostring(key) ..
+                "）；保持当前背景")
+        end
+        return false
+    end
+    self.active = key
+    return true
 end
 
 --- 画当前背景。
