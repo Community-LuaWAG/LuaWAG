@@ -13,6 +13,8 @@
 --  【颜色 / 透明度 / 混合】
 --    tint 是 ARGB；alpha 与 tint 的 A 相乘。
 --    blend 交给 draw.set_state，画完立刻 reset，避免粘住后面的绘制。
+--    color_mode 也是绘制状态：普通彩图用 Mul；纯色剪影占位图用 Alphablend，
+--    否则黑色像素乘任何 tint 仍然是黑色。
 --
 --  【旋转】
 --    draw_vertices 是唯一能逐顶点给颜色和任意四点的入口；这里用
@@ -112,11 +114,13 @@ function M.draw(actor, fw, fh, frame)
 
     local ax = actor.anchor_x
     local ay = actor.anchor_y
+    -- 以锚点为原点：anchor_y = 1 时锚在底边，图像向上展开。
+    -- top = ay*h，bottom = (ay-1)*h；不能写成 (1-ay)*h。
     local corners = {
-        { -ax * w,          (1.0 - ay) * h },
-        { (1.0 - ax) * w,   (1.0 - ay) * h },
-        { (1.0 - ax) * w,   -ay * h },
-        { -ax * w,          -ay * h },
+        { -ax * w,          ay * h },
+        { (1.0 - ax) * w,   ay * h },
+        { (1.0 - ax) * w,   (ay - 1.0) * h },
+        { -ax * w,          (ay - 1.0) * h },
     }
 
     local color = color_with_alpha(actor.tint, actor.alpha)
@@ -142,12 +146,21 @@ function M.draw(actor, fw, fh, frame)
         }
     end
 
+    local state = {}
     if actor.blend ~= nil then
-        wag.draw.set_state { blend = actor.blend }
+        state.blend = actor.blend
     end
+    if actor.color_mode ~= nil then
+        state.vertex_color = actor.color_mode
+    end
+    if next(state) ~= nil then
+        wag.draw.set_state(state)
+    end
+
     RenderTexture(image.handle, layers.portrait, actor.z, v[1], v[2], v[3], v[4])
-    if actor.blend ~= nil then
-        wag.draw.reset_state("blend")
+
+    if next(state) ~= nil then
+        wag.draw.reset_state()
     end
 end
 
