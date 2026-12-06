@@ -22,6 +22,22 @@ Luminosa/SeedGame   SeedGame 示例
 
 ---
 
+## 2026-12-06
+
+### 新增
+
+- **KamishibaiProject**
+  - 画剧示例：三个 scene、多轮对话、立绘切换和背景变化。
+  - 文案单独放在 `dialogue.lua`，按 key 引用；不参与 scene 管理。
+  - `story.lua` 以 scene 为结点，beat 内可以单独换背景而不换 scene。
+  - 黄昏 / 夜景两个程序化远山 GLSL 背景。
+  - 角色位置、颜色、浮动与摇晃参数在 `characters.lua`；布局在 `layout.lua`。
+  - 配套库：`Lumis/KamishibaiLib/`。
+  - 新增 `NOTICE.md` 与 `TUTORIAL.md`。
+  - 当前状态：公开源码示例，不进入发行包。
+
+---
+
 ## 2026-12-03
 
 ### 新增
