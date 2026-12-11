@@ -100,6 +100,7 @@ void set_output_dir(std::string dir);
 void set_frame(std::uint64_t frame) noexcept;
 
 /// 写一行 `errors.jsonl`。**门禁关闭时什么都不做**（不建目录、不开文件）。
+/// 64 MB 到顶归档为 `errors.previous.jsonl`；归档失败才停写。
 ///
 /// 【三条纪律】
 ///   ① **行级 flush**：不 flush，控制台永远看不到；而且 `abort()` 不跑 `atexit`，
@@ -144,6 +145,7 @@ struct pool_row {
 };
 
 /// 写一行 `pool_log.jsonl`（建议 **1–2 Hz**，不要逐帧）。
+/// 64 MB 到顶归档为 `pool_log.previous.jsonl`；归档失败才停写。
 void write_pool_line(const pool_row* rows, std::size_t count) noexcept;
 
 /// 一帧的性能样本（`perf_log.jsonl`）。

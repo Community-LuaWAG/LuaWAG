@@ -63,6 +63,8 @@ struct sink {
     bool failed = false;
     const char* filename = "";
     const char* mode = "ab";
+    std::size_t bytes = 0;  ///< 已有体积 + 本次写入；追加文件按总大小计
+    bool capped = false;    ///< 归档失败后停写
 };
 
 sink g_errors{nullptr, false, "errors.jsonl", "ab"};
@@ -72,31 +74,34 @@ sink g_perf{nullptr, false, "perf_log.jsonl", "ab"};
 /// perf_log 的未 flush 行数（每 60 行 flush 一次）。
 unsigned g_perf_unflushed = 0;
 
-/// perf_log 已经写出去的字节数（含打开时文件已有的内容）。
-///
-/// 【为什么要含已有内容】它是**追加**文件：上一次运行留下的体积也算在 64 MB 里。
-std::size_t g_perf_bytes = 0;
-
-/// 容量上限（**64 MB 按字节**，到顶归档并继续写）。
-constexpr std::size_t kPerfCapBytes = 64u * 1024u * 1024u;
-
-/// 是否无法归档、已停写。正常轮转成功后保持 false。
-bool g_perf_capped = false;
+/// 所有 debug JSONL 的单文件容量上限（64 MB）。
+constexpr std::size_t kLogCapBytes = 64u * 1024u * 1024u;
 
 std::FILE* ensure_open(sink& s) noexcept;
 
-/// 把当前 perf_log 归档为 perf_log.previous.jsonl，再开新文件。
-/// 只保留一个上一份归档；旧归档在轮转时被覆盖。
-bool rotate_perf() noexcept {
+/// errors.jsonl -> errors.previous.jsonl；pool_log.jsonl -> pool_log.previous.jsonl。
+std::string previous_name(const char* filename) {
+    std::string name(filename);
+    const std::size_t pos = name.rfind(".jsonl");
+    if (pos == std::string::npos) {
+        return name + ".previous";
+    }
+    name.insert(pos, ".previous");
+    return name;
+}
+
+/// 关闭当前文件，把当前名归档为 *.previous.jsonl，再重新打开当前名。
+/// 三类 debug JSONL 共用同一套轮转规则；只保留一份上一份归档。
+bool rotate_sink(sink& s) noexcept {
     namespace fs = std::filesystem;
     try {
-        if (g_perf.file != nullptr) {
-            std::fclose(g_perf.file);
-            g_perf.file = nullptr;
+        if (s.file != nullptr) {
+            std::fclose(s.file);
+            s.file = nullptr;
         }
         const fs::path debug_dir = fs::path(g_output_dir) / "debug";
-        const fs::path current = debug_dir / "perf_log.jsonl";
-        const fs::path previous = debug_dir / "perf_log.previous.jsonl";
+        const fs::path current = debug_dir / s.filename;
+        const fs::path previous = debug_dir / previous_name(s.filename);
 
         std::error_code ec;
         if (fs::exists(previous, ec)) {
@@ -106,22 +111,48 @@ bool rotate_perf() noexcept {
         ec.clear();
         fs::rename(current, previous, ec);
         if (ec) {
-            g_perf_capped = true;
+            s.capped = true;
             return false;
         }
 
-        g_perf_bytes = 0;
-        g_perf_unflushed = 0;
-        g_perf_capped = false;
-        if (ensure_open(g_perf) == nullptr) {
-            g_perf_capped = true;
+        s.bytes = 0;
+        s.capped = false;
+        if (&s == &g_perf) {
+            g_perf_unflushed = 0;
+        }
+        if (ensure_open(s) == nullptr) {
+            s.capped = true;
             return false;
         }
         return true;
     } catch (...) {
-        g_perf_capped = true;
+        s.capped = true;
         return false;
     }
+}
+
+/// 打开文件，并在超过 64 MB 时先归档。三类 JSONL 都必须走这里。
+std::FILE* open_for_write(sink& s) noexcept {
+    if (s.capped) {
+        return nullptr;
+    }
+    std::FILE* f = ensure_open(s);
+    if (f == nullptr) {
+        return nullptr;
+    }
+
+    if (s.bytes == 0) {
+        std::fseek(f, 0, SEEK_END);
+        const long pos = std::ftell(f);
+        s.bytes = pos > 0 ? static_cast<std::size_t>(pos) : 0;
+    }
+    if (s.bytes >= kLogCapBytes) {
+        if (!rotate_sink(s)) {
+            return nullptr;
+        }
+        f = s.file;
+    }
+    return f;
 }
 
 /// 把 double 按给定格式写进 JSON。
@@ -224,7 +255,7 @@ void write_error_line(const error_record& r) noexcept {
     if (!g_enabled) {
         return; // ← "关掉时连目录都不建"落在这一句
     }
-    std::FILE* const f = ensure_open(g_errors);
+    std::FILE* const f = open_for_write(g_errors);
     if (f == nullptr) {
         return;
     }
@@ -312,6 +343,7 @@ void write_error_line(const error_record& r) noexcept {
         line += "}\n";
 
         std::fwrite(line.data(), 1, line.size(), f);
+        g_errors.bytes += line.size();
         // 行级 flush：控制台是"tail 读"，不 flush 就永远看不到；
         // 而且 L4 会 abort()（不跑 atexit），缓冲区会直接蒸发。
         std::fflush(f);
@@ -378,7 +410,7 @@ void write_pool_line(const pool_row* rows, std::size_t count) noexcept {
     if (!g_enabled) {
         return;
     }
-    std::FILE* const f = ensure_open(g_pool);
+    std::FILE* const f = open_for_write(g_pool);
     if (f == nullptr) {
         return;
     }
@@ -408,6 +440,7 @@ void write_pool_line(const pool_row* rows, std::size_t count) noexcept {
         line += "]}\n";
 
         std::fwrite(line.data(), 1, line.size(), f);
+        g_pool.bytes += line.size();
         std::fflush(f); // 低频文件也逐行 flush：量级太小，没必要攒
     } catch (...) {
         g_pool.failed = true;
@@ -415,31 +448,15 @@ void write_pool_line(const pool_row* rows, std::size_t count) noexcept {
 }
 
 void write_perf_line(const perf_sample& s) noexcept {
-    if (!g_enabled || g_perf_capped) {
+    if (!g_enabled) {
         return;
     }
-    std::FILE* f = ensure_open(g_perf);
+    std::FILE* f = open_for_write(g_perf);
     if (f == nullptr) {
         return;
     }
 
     try {
-        // 【容量上限】首次写入时把文件**已有体积**算进来（它是追加文件）。
-        if (g_perf_bytes == 0) {
-            std::fseek(f, 0, SEEK_END);
-            const long pos = std::ftell(f);
-            g_perf_bytes = pos > 0 ? static_cast<std::size_t>(pos) : 0;
-        }
-        if (g_perf_bytes >= kPerfCapBytes) {
-            if (!rotate_perf()) {
-                return;
-            }
-            f = g_perf.file;
-            if (f == nullptr) {
-                return;
-            }
-        }
-
         std::string line;
         line.reserve(160);
         line += "{\"version\":1,\"session\":";
@@ -521,7 +538,7 @@ void write_perf_line(const perf_sample& s) noexcept {
         line += "}\n";
 
         std::fwrite(line.data(), 1, line.size(), f);
-        g_perf_bytes += line.size();
+        g_perf.bytes += line.size();
 
         // 【flush 粒度】每 60 行（约 1 秒 @60 Hz）flush 一次。
         //   逐帧 flush 是 60 次/秒的无谓 I/O；攒 1 秒的代价是崩溃最多丢 1 秒数据。
@@ -534,6 +551,6 @@ void write_perf_line(const perf_sample& s) noexcept {
     }
 }
 
-bool perf_capped() noexcept { return g_perf_capped; }
+bool perf_capped() noexcept { return g_perf.capped; }
 
 } // namespace wag::diagnostics
