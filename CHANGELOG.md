@@ -37,6 +37,13 @@ errors.jsonl     → errors.previous.jsonl
 - 窗口跨两块显示器交界时，全屏会落到窗口覆盖面积较大的显示器；
 - 相关行为已写入全屏文档，不改变运行时 API。
 
+#### 示例工程帧线整理
+
+- `SeedGame` / `SeedGameV2` 的主世界推进、菜单状态机与回放推进移到 `MainFrameFunc`；
+- `ExtFrameFunc` 只保留当前结点发布；
+- 暂停帧不再推进世界，控制通道仍在 Main / Pause 中消费；
+- 正常帧的玩法逻辑与操作手感不变。
+
 ### 兼容性
 
 - Lua API 不变；
