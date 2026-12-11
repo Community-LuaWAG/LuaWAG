@@ -13,16 +13,14 @@ local ASSET_DIR = resolve.luminosa_dir() .. "/" .. PREFIX:gsub("%.", "/")
 
 local M = {
     t = 0.0,
-    step = 1,
+    desired = nil,
+    last_mode = nil,
     bg = nil,
 }
 
-local STEPS = {
-    { at = 3.0, mode = "borderless" },
-    { at = 7.0, mode = "none" },
-    { at = 10.0, mode = "exclusive" },
-    { at = 14.0, mode = "none" },
-}
+local STEP_SECONDS = 5.0
+local TOTAL_SECONDS = 60.0
+local CYCLE = { "none", "borderless", "none", "exclusive" }
 
 local function describe(tag)
     local out_w, out_h = wag.space.get_output_size()
@@ -47,6 +45,14 @@ function GameInit()
     describe("init")
 end
 
+local function desired_mode()
+    if M.t >= TOTAL_SECONDS - 2.0 then
+        return "none"
+    end
+    local index = math.floor(M.t / STEP_SECONDS) % #CYCLE + 1
+    return CYCLE[index]
+end
+
 function MainFrameFunc(info)
     local dt = (type(info) == "table") and tonumber(info.dtg) or (1.0 / 60.0)
     M.t = M.t + dt
@@ -57,18 +63,18 @@ function MainFrameFunc(info)
         describe("mode_changed")
     end
 
-    while M.step <= #STEPS and M.t >= STEPS[M.step].at do
-        local requested = STEPS[M.step].mode
+    local requested = desired_mode()
+    if requested ~= M.desired then
+        M.desired = requested
         wag.log.info("fullscreen_probe", string.format(
             "request_%s (current=%s)", requested, tostring(mode)))
         local ok, err = pcall(wag.space.set_fullscreen, requested)
         if not ok then
             wag.log.warn("fullscreen_probe", "set_fullscreen failed: " .. tostring(err))
         end
-        M.step = M.step + 1
     end
 
-    if M.t >= 18.0 then
+    if M.t >= TOTAL_SECONDS then
         wag.log.info("fullscreen_probe", "sequence_done")
         wag.engine.exit()
     end
