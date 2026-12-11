@@ -5,6 +5,64 @@
 
 ---
 
+## 0.2.2 — 2026-12-11（更新）
+
+本版集中在诊断日志的生命周期管理，不改变 Lua API 和游戏逻辑。  
+发行包仍然只包含 `Begin` 和 `SeedGame`。
+
+### 新增 / 变更
+
+#### 诊断 JSONL 归档轮转
+
+`debug/` 下三个追加型 JSONL 现在统一使用 64 MB 归档轮转：
+
+```text
+perf_log.jsonl   → perf_log.previous.jsonl
+pool_log.jsonl   → pool_log.previous.jsonl
+errors.jsonl     → errors.previous.jsonl
+```
+
+- 到 64 MB 后关闭当前文件；
+- 删除旧的 `*.previous.jsonl`；
+- 当前文件改名为 `*.previous.jsonl`；
+- 新建当前文件继续写；
+- 每类只保留一份上一份归档；
+- 只有归档失败时才停写。
+
+这解决了旧版 `perf_log.jsonl` 达到 64 MB 后永久停写、控制台性能页没有新曲线的问题。`pool_log` 和 `errors` 也采用同一规则，避免其余诊断日志无限增长。
+
+#### 多显示器全屏验证
+
+- 补充第二显示器 2560×1600 的单屏 borderless / exclusive 全屏验证；
+- 窗口跨两块显示器交界时，全屏会落到窗口覆盖面积较大的显示器；
+- 相关行为已写入全屏文档，不改变运行时 API。
+
+### 兼容性
+
+- Lua API 不变；
+- 诊断字段和格式版本不变；
+- 旧版控制台仍可读取当前文件；归档文件不会被旧控制台自动读取；
+- 与蓝图控制台 0.1.1 配套使用时，控制台会提示存在归档日志。
+
+### 发行包
+
+```text
+LuaWAG-Luminosa-ver0.2.2-win64.zip
+├─ LuaWAG.exe
+├─ SDL3.dll / lua51.dll / libiconv-2.dll
+├─ LICENSE
+├─ NOTICE.md
+└─ Luminosa/
+   ├─ WagLib/
+   ├─ Lumi/
+   ├─ Project/       ← Begin
+   └─ SeedGame/
+```
+
+不包含 `DevelopProjects`、`Projects/SeedGameV2`、`Projects/KamishibaiProject` 等其他工程。
+
+---
+
 ## 0.2.1 — 2026-12-05（更新）
 
 本版集中在两件事：把错误现场记录补到可定位，以及把光照统计补到可观察。  
