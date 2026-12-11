@@ -451,12 +451,12 @@ void frame_pipeline::run_one_frame(engine& eng) {
         }
         wag::diagnostics::write_perf_line(sample);
 
- // 【容量上限（64 MB）到顶 ⇒ 记一条，只记一次】
+ // 【容量上限（64 MB）归档失败 ⇒ 记一条，只记一次】
  // 诊断模块自己**不依赖日志**（它那条"零模块依赖"的判据），
  // 所以这条日志由这里打。
         if (wag::diagnostics::perf_capped() && !perf_cap_logged_) {
             perf_cap_logged_ = true;
-            log::record("诊断", "perf_log 已达 64 MB 上限，停止写入", "文件保留的是**前** 64 MB —— 若要看崩溃现场，请缩短会话");
+            log::record("诊断", "perf_log 归档失败，停止写入", "64 MB 到顶时无法重命名旧文件；请检查 debug/ 目录是否可写");
         }
     }
 

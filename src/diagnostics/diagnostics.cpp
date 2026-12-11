@@ -77,11 +77,52 @@ unsigned g_perf_unflushed = 0;
 /// 【为什么要含已有内容】它是**追加**文件：上一次运行留下的体积也算在 64 MB 里。
 std::size_t g_perf_bytes = 0;
 
-/// 容量上限（**64 MB 按字节**，到顶停写）。
+/// 容量上限（**64 MB 按字节**，到顶归档并继续写）。
 constexpr std::size_t kPerfCapBytes = 64u * 1024u * 1024u;
 
-/// 是否已因容量上限停写。
+/// 是否无法归档、已停写。正常轮转成功后保持 false。
 bool g_perf_capped = false;
+
+std::FILE* ensure_open(sink& s) noexcept;
+
+/// 把当前 perf_log 归档为 perf_log.previous.jsonl，再开新文件。
+/// 只保留一个上一份归档；旧归档在轮转时被覆盖。
+bool rotate_perf() noexcept {
+    namespace fs = std::filesystem;
+    try {
+        if (g_perf.file != nullptr) {
+            std::fclose(g_perf.file);
+            g_perf.file = nullptr;
+        }
+        const fs::path debug_dir = fs::path(g_output_dir) / "debug";
+        const fs::path current = debug_dir / "perf_log.jsonl";
+        const fs::path previous = debug_dir / "perf_log.previous.jsonl";
+
+        std::error_code ec;
+        if (fs::exists(previous, ec)) {
+            ec.clear();
+            fs::remove(previous, ec);
+        }
+        ec.clear();
+        fs::rename(current, previous, ec);
+        if (ec) {
+            g_perf_capped = true;
+            return false;
+        }
+
+        g_perf_bytes = 0;
+        g_perf_unflushed = 0;
+        g_perf_capped = false;
+        if (ensure_open(g_perf) == nullptr) {
+            g_perf_capped = true;
+            return false;
+        }
+        return true;
+    } catch (...) {
+        g_perf_capped = true;
+        return false;
+    }
+}
 
 /// 把 double 按给定格式写进 JSON。
 ///
@@ -377,7 +418,7 @@ void write_perf_line(const perf_sample& s) noexcept {
     if (!g_enabled || g_perf_capped) {
         return;
     }
-    std::FILE* const f = ensure_open(g_perf);
+    std::FILE* f = ensure_open(g_perf);
     if (f == nullptr) {
         return;
     }
@@ -390,8 +431,13 @@ void write_perf_line(const perf_sample& s) noexcept {
             g_perf_bytes = pos > 0 ? static_cast<std::size_t>(pos) : 0;
         }
         if (g_perf_bytes >= kPerfCapBytes) {
-            g_perf_capped = true; // 到顶就停写；日志由帧管线用 perf_capped() 打一条
-            return;
+            if (!rotate_perf()) {
+                return;
+            }
+            f = g_perf.file;
+            if (f == nullptr) {
+                return;
+            }
         }
 
         std::string line;

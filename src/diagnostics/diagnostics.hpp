@@ -192,11 +192,12 @@ struct perf_sample {
 ///
 /// 【flush 粒度】**每 60 行 flush 一次**（约 1 秒 @60 Hz），
 ///   换取“崩溃最多丢 1 秒”。逐行 flush 是 60 次/秒的无谓 I/O。
-/// 【容量上限】**64 MB 按字节，到顶就停写**；
+/// 【容量上限】**64 MB 按字节，到顶归档为 `perf_log.previous.jsonl`
+///   并继续写当前 `perf_log.jsonl`**；只有归档失败才停写。
 ///   调用方用 `perf_capped()` 查一次并记日志（本模块不依赖日志）。
 void write_perf_line(const perf_sample& s) noexcept;
 
-/// `perf_log.jsonl` 是否已经**因容量上限而停写**。
+/// `perf_log.jsonl` 是否因**归档失败**而停写。
 ///
 /// 【为什么由调用方记日志】本目录的准入判据是"只输出、零模块依赖"；
 ///   直接依赖 `wag_log` 会让这条判据失效。⇒ 这里只暴露状态，日志由帧管线打。
