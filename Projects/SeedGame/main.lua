@@ -217,8 +217,8 @@ function GameInit()
     wag.log.info("seedgame", "地图/玩家/BOSS/弹幕/菜单原型已装载")
 end
 
--- 每逻辑帧回调：状态机与游戏推进。
-function ExtFrameFunc(info)
+-- 每正常帧回调：状态机与游戏推进。
+function MainFrameFunc(info)
     if not M.ready then
         return
     end
@@ -277,6 +277,14 @@ function ExtFrameFunc(info)
     game.update(dt, read_controls())
 end
 
+-- 每帧叠加层回调：只发布当前结点，不推进世界。
+function ExtFrameFunc(info)
+    if not M.ready then
+        return
+    end
+    publish_node()
+end
+
 -- 每渲染帧回调：按当前状态绘制。
 function MainRenderFunc(info)
     if not M.ready then
@@ -293,10 +301,14 @@ end
 
 -- 引擎暂停帧回调：处理暂停菜单输入。
 function PauseFrameFunc(info)
+    if not M.ready then
+        return
+    end
+    -- 控制通道是 meta 操作；暂停帧也要消费，暂停菜单和跳转命令才不会积压。
+    drain_control()
     if M.mode ~= "pause" and M.mode ~= "replay_pause" then
         return
     end
-    drain_control()
     publish_node()
     if M.pause_ignore then
         if not input.down("seed_pause") then
