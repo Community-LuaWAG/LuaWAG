@@ -2,6 +2,8 @@
 
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #if defined(WAG_HAVE_STEAM)
 #include <steam/steam_api.h>
@@ -12,6 +14,7 @@ namespace {
 
 bool g_initialized = false;
 bool g_overlay_active = false;
+std::vector<event> g_events;
 
 #if defined(WAG_HAVE_STEAM)
 class overlay_callback {
@@ -22,7 +25,13 @@ public:
 
 void overlay_callback::OnGameOverlayActivated(
     GameOverlayActivated_t* callback) {
-    g_overlay_active = callback != nullptr && callback->m_bActive != 0;
+    const bool active = callback != nullptr && callback->m_bActive != 0;
+    g_overlay_active = active;
+
+    event ev;
+    ev.kind = event_kind::overlay_changed;
+    ev.active = active;
+    g_events.push_back(std::move(ev));
 }
 
 std::unique_ptr<overlay_callback> g_overlay_callback;
@@ -30,11 +39,40 @@ std::unique_ptr<overlay_callback> g_overlay_callback;
 class stats_callback {
 public:
     STEAM_CALLBACK(stats_callback, OnUserStatsReceived, UserStatsReceived_t);
+    STEAM_CALLBACK(stats_callback, OnUserStatsStored, UserStatsStored_t);
+    STEAM_CALLBACK(stats_callback, OnAchievementStored, UserAchievementStored_t);
 };
 
 void stats_callback::OnUserStatsReceived(UserStatsReceived_t* callback) {
-    // 结果只用于诊断；API 调用本身仍以 Steam 的返回值为准。
-    (void)callback;
+    if (callback == nullptr) {
+        return;
+    }
+    event ev;
+    ev.kind = event_kind::user_stats_received;
+    ev.result = static_cast<int>(callback->m_eResult);
+    g_events.push_back(std::move(ev));
+}
+
+void stats_callback::OnUserStatsStored(UserStatsStored_t* callback) {
+    if (callback == nullptr) {
+        return;
+    }
+    event ev;
+    ev.kind = event_kind::user_stats_stored;
+    ev.result = static_cast<int>(callback->m_eResult);
+    g_events.push_back(std::move(ev));
+}
+
+void stats_callback::OnAchievementStored(UserAchievementStored_t* callback) {
+    if (callback == nullptr) {
+        return;
+    }
+    event ev;
+    ev.kind = event_kind::achievement_stored;
+    ev.name = callback->m_rgchAchievementName;
+    ev.current = static_cast<int>(callback->m_nCurProgress);
+    ev.max = static_cast<int>(callback->m_nMaxProgress);
+    g_events.push_back(std::move(ev));
 }
 
 std::unique_ptr<stats_callback> g_stats_callback;
@@ -72,6 +110,7 @@ init_result initialize() {
     if (result == k_ESteamAPIInitResult_OK) {
         g_initialized = true;
         g_overlay_active = false;
+        g_events.clear();
         g_overlay_callback = std::make_unique<overlay_callback>();
         g_stats_callback = std::make_unique<stats_callback>();
         return {true, {}};
@@ -89,6 +128,7 @@ void shutdown() {
         g_stats_callback.reset();
         g_overlay_callback.reset();
         g_overlay_active = false;
+        g_events.clear();
         SteamAPI_Shutdown();
         g_initialized = false;
     }
@@ -192,6 +232,12 @@ bool store_stats() {
 #else
     return false;
 #endif
+}
+
+std::vector<event> drain_events() {
+    std::vector<event> out;
+    out.swap(g_events);
+    return out;
 }
 
 } // namespace wag::platform::steam

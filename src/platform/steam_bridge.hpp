@@ -2,12 +2,29 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace wag::platform::steam {
 
 struct init_result {
     bool ok = false;
     std::string error;
+};
+
+enum class event_kind {
+    overlay_changed,
+    user_stats_received,
+    user_stats_stored,
+    achievement_stored,
+};
+
+struct event {
+    event_kind kind = event_kind::overlay_changed;
+    bool active = false;
+    int result = 0;
+    std::string name;
+    int current = 0;
+    int max = 0;
 };
 
 /// Steam 构建中初始化 Steamworks。
@@ -32,5 +49,8 @@ void pump();
 [[nodiscard]] bool stat_set_int(const std::string& name, std::int32_t value);
 [[nodiscard]] bool stat_get_int(const std::string& name, std::int32_t& value);
 [[nodiscard]] bool store_stats();
+
+/// 取走回调队列。只在主线程调用；返回后队列为空。
+[[nodiscard]] std::vector<event> drain_events();
 
 } // namespace wag::platform::steam
