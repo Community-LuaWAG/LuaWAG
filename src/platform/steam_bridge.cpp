@@ -1,5 +1,6 @@
 #include "platform/steam_bridge.hpp"
 
+#include <memory>
 #include <string>
 
 #if defined(WAG_HAVE_STEAM)
@@ -10,8 +11,22 @@ namespace wag::platform::steam {
 namespace {
 
 bool g_initialized = false;
+bool g_overlay_active = false;
 
 #if defined(WAG_HAVE_STEAM)
+class overlay_callback {
+public:
+    STEAM_CALLBACK(overlay_callback, OnGameOverlayActivated,
+                   GameOverlayActivated_t);
+};
+
+void overlay_callback::OnGameOverlayActivated(
+    GameOverlayActivated_t* callback) {
+    g_overlay_active = callback != nullptr && callback->m_bActive != 0;
+}
+
+std::unique_ptr<overlay_callback> g_overlay_callback;
+
 std::string init_error_text(ESteamAPIInitResult result, const SteamErrMsg& err) {
     if (err[0] != '\0') {
         return std::string(err);
@@ -44,6 +59,8 @@ init_result initialize() {
     const ESteamAPIInitResult result = SteamAPI_InitEx(&err);
     if (result == k_ESteamAPIInitResult_OK) {
         g_initialized = true;
+        g_overlay_active = false;
+        g_overlay_callback = std::make_unique<overlay_callback>();
         return {true, {}};
     }
 
@@ -56,6 +73,8 @@ init_result initialize() {
 void shutdown() {
 #if defined(WAG_HAVE_STEAM)
     if (g_initialized) {
+        g_overlay_callback.reset();
+        g_overlay_active = false;
         SteamAPI_Shutdown();
         g_initialized = false;
     }
@@ -72,9 +91,6 @@ void pump() {
 
 bool initialized() noexcept { return g_initialized; }
 
-bool overlay_active() noexcept {
-    // 回调接入前先保持安全值；后续由 GameOverlayActivated_t 更新。
-    return false;
-}
+bool overlay_active() noexcept { return g_overlay_active; }
 
 } // namespace wag::platform::steam

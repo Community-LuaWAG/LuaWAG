@@ -491,6 +491,10 @@ int main(int argc, char** argv) {
         while (true) {
             pipeline.wait_until_next_due(eng);
 
+#if defined(WAG_HAVE_STEAM)
+            wag::platform::steam::pump();
+#endif
+
             // 【这一格可能已经被"拖拽补跑"吃掉了】
             //   拖拽期间，暴露事件会在 `wait_until_next_due` 内部（泵里）先补跑一帧，
             //   并把下一帧的 due 推后。若这里不看一眼就照常跑，同一格里会跑两帧
