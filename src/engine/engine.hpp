@@ -193,6 +193,9 @@ enum class pause_source : std::uint8_t {
 
     /// 全屏模式切换中（引擎自己按住的过渡源）。
     fullscreen = 1u << 3,
+
+    /// Steam Overlay 打开中（Steam 构建；由平台桥按 Overlay 回调按住）。
+    steam_overlay = 1u << 4,
 };
 
 /// 全部已知源（用于"没有未知位"的断言）。
@@ -200,7 +203,8 @@ inline constexpr std::uint8_t pause_source_all =
     static_cast<std::uint8_t>(pause_source::user) |
     static_cast<std::uint8_t>(pause_source::drag) |
     static_cast<std::uint8_t>(pause_source::focus) |
-    static_cast<std::uint8_t>(pause_source::fullscreen);
+    static_cast<std::uint8_t>(pause_source::fullscreen) |
+    static_cast<std::uint8_t>(pause_source::steam_overlay);
 
 /// **脚本可以解除**的源。
 ///

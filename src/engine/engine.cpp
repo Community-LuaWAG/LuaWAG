@@ -360,6 +360,7 @@ const char* pause_sources_name(std::uint8_t sources) noexcept {
         {pause_source::drag, "drag"},
         {pause_source::focus, "focus"},
         {pause_source::fullscreen, "fullscreen"},
+        {pause_source::steam_overlay, "steam_overlay"},
     };
 
     const std::uint8_t active = static_cast<std::uint8_t>(sources & pause_source_all);

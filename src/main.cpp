@@ -471,6 +471,9 @@ int main(int argc, char** argv) {
 
     {
         wag::time::frame_pipeline pipeline;
+#if defined(WAG_HAVE_STEAM)
+        bool steam_overlay_held = false;
+#endif
 
         // 【装拖拽补跑入口】engine 不持有管线（管线是这里的局部对象），
         //   所以用"函数指针 + 状态"把它接过去。拆管线之前必须撤掉它。
@@ -493,6 +496,20 @@ int main(int argc, char** argv) {
 
 #if defined(WAG_HAVE_STEAM)
             wag::platform::steam::pump();
+            {
+                const bool active = wag::platform::steam::overlay_active();
+                if (active != steam_overlay_held) {
+                    steam_overlay_held = active;
+                    if (active) {
+                        eng.hold_pause(wag::pause_source::steam_overlay);
+                    } else {
+                        eng.release_pause(wag::pause_source::steam_overlay);
+                    }
+                    wag::log::record("steam", active
+                        ? "Steam Overlay 打开，按住 steam_overlay 暂停源"
+                        : "Steam Overlay 关闭，松开 steam_overlay 暂停源");
+                }
+            }
 #endif
 
             // 【这一格可能已经被"拖拽补跑"吃掉了】
