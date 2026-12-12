@@ -4428,22 +4428,22 @@ int l_steam_achievement_is_unlocked(lua_State* L) {
     return 2;
 }
 
-int l_steam_stat_set(lua_State* L) {
+int l_steam_stats_set_int(lua_State* L) {
     const char* name = luaL_checkstring(L, 1);
     const lua_Integer value = luaL_checkinteger(L, 2);
     if (value < std::numeric_limits<std::int32_t>::min() ||
         value > std::numeric_limits<std::int32_t>::max()) {
-        return luaL_error(L, "wag.steam.stat_set 的 value 超出 int32 范围");
+        return luaL_error(L, "wag.steam.stats.set_int 的 value 超出 int32 范围");
     }
-    lua_pushboolean(L, wag::platform::steam::stat_set_int(
+    lua_pushboolean(L, wag::platform::steam::set_stat_int(
         name, static_cast<std::int32_t>(value)));
     return 1;
 }
 
-int l_steam_stat_get(lua_State* L) {
+int l_steam_stats_get_int(lua_State* L) {
     const char* name = luaL_checkstring(L, 1);
     std::int32_t value = 0;
-    if (!wag::platform::steam::stat_get_int(name, value)) {
+    if (!wag::platform::steam::get_stat_int(name, value)) {
         lua_pushnil(L);
     } else {
         lua_pushinteger(L, static_cast<lua_Integer>(value));
@@ -4451,21 +4451,21 @@ int l_steam_stat_get(lua_State* L) {
     return 1;
 }
 
-int l_steam_stat_set_float(lua_State* L) {
+int l_steam_stats_set_float(lua_State* L) {
     const char* name = luaL_checkstring(L, 1);
     const lua_Number value = luaL_checknumber(L, 2);
     if (!std::isfinite(static_cast<double>(value))) {
-        return luaL_error(L, "wag.steam.stat_set_float 的 value 必须是有限数");
+        return luaL_error(L, "wag.steam.stats.set_float 的 value 必须是有限数");
     }
-    lua_pushboolean(L, wag::platform::steam::stat_set_float(
+    lua_pushboolean(L, wag::platform::steam::set_stat_float(
         name, static_cast<float>(value)));
     return 1;
 }
 
-int l_steam_stat_get_float(lua_State* L) {
+int l_steam_stats_get_float(lua_State* L) {
     const char* name = luaL_checkstring(L, 1);
     float value = 0.0f;
-    if (!wag::platform::steam::stat_get_float(name, value)) {
+    if (!wag::platform::steam::get_stat_float(name, value)) {
         lua_pushnil(L);
     } else {
         lua_pushnumber(L, static_cast<lua_Number>(value));
@@ -4473,16 +4473,16 @@ int l_steam_stat_get_float(lua_State* L) {
     return 1;
 }
 
-int l_steam_stat_avg_rate(lua_State* L) {
+int l_steam_stats_update_avg_rate(lua_State* L) {
     const char* name = luaL_checkstring(L, 1);
     const lua_Number count = luaL_checknumber(L, 2);
     const lua_Number session_length = luaL_checknumber(L, 3);
     if (!std::isfinite(static_cast<double>(count)) ||
         !std::isfinite(static_cast<double>(session_length))) {
         return luaL_error(
-            L, "wag.steam.stat_avg_rate 的 count/session_length 必须是有限数");
+            L, "wag.steam.stats.update_avg_rate 的 count/session_length 必须是有限数");
     }
-    lua_pushboolean(L, wag::platform::steam::stat_avg_rate(
+    lua_pushboolean(L, wag::platform::steam::update_avg_rate(
         name, static_cast<float>(count),
         static_cast<double>(session_length)));
     return 1;
@@ -4571,18 +4571,20 @@ void register_primitives(state& st, wag::engine& eng) {
     lua_setfield(L, -2, "achievement_unlock");
     lua_pushcclosure(L, (l_steam_achievement_is_unlocked), 0);
     lua_setfield(L, -2, "achievement_is_unlocked");
-    lua_pushcclosure(L, (l_steam_stat_set), 0);
-    lua_setfield(L, -2, "stat_set");
-    lua_pushcclosure(L, (l_steam_stat_get), 0);
-    lua_setfield(L, -2, "stat_get");
-    lua_pushcclosure(L, (l_steam_stat_set_float), 0);
-    lua_setfield(L, -2, "stat_set_float");
-    lua_pushcclosure(L, (l_steam_stat_get_float), 0);
-    lua_setfield(L, -2, "stat_get_float");
-    lua_pushcclosure(L, (l_steam_stat_avg_rate), 0);
-    lua_setfield(L, -2, "stat_avg_rate");
+    lua_createtable(L, 0, 6);
+    lua_pushcclosure(L, (l_steam_stats_set_int), 0);
+    lua_setfield(L, -2, "set_int");
+    lua_pushcclosure(L, (l_steam_stats_get_int), 0);
+    lua_setfield(L, -2, "get_int");
+    lua_pushcclosure(L, (l_steam_stats_set_float), 0);
+    lua_setfield(L, -2, "set_float");
+    lua_pushcclosure(L, (l_steam_stats_get_float), 0);
+    lua_setfield(L, -2, "get_float");
+    lua_pushcclosure(L, (l_steam_stats_update_avg_rate), 0);
+    lua_setfield(L, -2, "update_avg_rate");
     lua_pushcclosure(L, (l_steam_store_stats), 0);
-    lua_setfield(L, -2, "store_stats");
+    lua_setfield(L, -2, "store");
+    lua_setfield(L, -2, "stats");
     lua_pushcclosure(L, (l_steam_poll), 0);
     lua_setfield(L, -2, "poll");
     lua_setfield(L, -2, "steam");

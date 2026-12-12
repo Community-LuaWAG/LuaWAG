@@ -244,7 +244,7 @@ bool achievement_is_unlocked(const std::string& name, bool& unlocked) {
 #endif
 }
 
-bool stat_set_int(const std::string& name, std::int32_t value) {
+bool set_stat_int(const std::string& name, std::int32_t value) {
 #if defined(WAG_HAVE_STEAM)
     return g_initialized && !name.empty() &&
            SteamUserStats()->SetStat(name.c_str(), value);
@@ -255,7 +255,7 @@ bool stat_set_int(const std::string& name, std::int32_t value) {
 #endif
 }
 
-bool stat_get_int(const std::string& name, std::int32_t& value) {
+bool get_stat_int(const std::string& name, std::int32_t& value) {
 #if defined(WAG_HAVE_STEAM)
     value = 0;
     if (!g_initialized || name.empty()) {
@@ -274,7 +274,7 @@ bool stat_get_int(const std::string& name, std::int32_t& value) {
 #endif
 }
 
-bool stat_set_float(const std::string& name, float value) {
+bool set_stat_float(const std::string& name, float value) {
 #if defined(WAG_HAVE_STEAM)
     return g_initialized && !name.empty() &&
            SteamUserStats()->SetStat(name.c_str(), value);
@@ -285,7 +285,7 @@ bool stat_set_float(const std::string& name, float value) {
 #endif
 }
 
-bool stat_get_float(const std::string& name, float& value) {
+bool get_stat_float(const std::string& name, float& value) {
 #if defined(WAG_HAVE_STEAM)
     value = 0.0f;
     if (!g_initialized || name.empty()) {
@@ -304,8 +304,8 @@ bool stat_get_float(const std::string& name, float& value) {
 #endif
 }
 
-bool stat_avg_rate(const std::string& name, float count,
-                   double session_length) {
+bool update_avg_rate(const std::string& name, float count,
+                     double session_length) {
 #if defined(WAG_HAVE_STEAM)
     return g_initialized && !name.empty() &&
            SteamUserStats()->UpdateAvgRateStat(name.c_str(), count,
