@@ -56,7 +56,7 @@ target_include_directories(wag_script PUBLIC ${CMAKE_SOURCE_DIR}/src)
 #   同一条"运行期经 Lua、编译期在此"的理由 ⇒ PRIVATE。
 target_link_libraries(wag_script
     PUBLIC  wag_engine wag_error wag_log
-    PRIVATE wag_space wag_draw wag_rng wag_build_config)
+    PRIVATE wag_space wag_draw wag_rng wag_platform wag_build_config)
 
 # LuaJIT 只被本模块用。依赖打开时 wag_luajit 才存在（见 cmake/deps.cmake）。
 if(TARGET wag_luajit)

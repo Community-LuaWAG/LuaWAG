@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 namespace wag::platform::steam {
@@ -21,5 +22,15 @@ void pump();
 [[nodiscard]] bool initialized() noexcept;
 
 [[nodiscard]] bool overlay_active() noexcept;
+
+[[nodiscard]] std::string user_id();
+[[nodiscard]] std::string user_name();
+
+[[nodiscard]] bool achievement_unlock(const std::string& name);
+[[nodiscard]] bool achievement_is_unlocked(const std::string& name,
+                                           bool& unlocked);
+[[nodiscard]] bool stat_set_int(const std::string& name, std::int32_t value);
+[[nodiscard]] bool stat_get_int(const std::string& name, std::int32_t& value);
+[[nodiscard]] bool store_stats();
 
 } // namespace wag::platform::steam

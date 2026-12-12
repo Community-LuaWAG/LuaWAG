@@ -33,6 +33,7 @@
 #include "script/state.hpp"
 #include "text/font.hpp"
 #include "platform/paths.hpp"
+#include "platform/steam_bridge.hpp"
 #include "platform/utf8_path.hpp"
 #include "platform/window.hpp"
 #include "space/viewport.hpp"
@@ -4378,6 +4379,83 @@ int l_fs_list_files(lua_State* L) {
     return 1;
 }
 
+// ---- wag.steam：最小绑定闭环（0.3.0） ----
+// 非 Steam 构建也注册同一张表；所有查询返回不可用，不报错。
+
+int l_steam_available(lua_State* L) {
+    lua_pushboolean(L, wag::platform::steam::initialized());
+    return 1;
+}
+
+int l_steam_overlay_active(lua_State* L) {
+    lua_pushboolean(L, wag::platform::steam::overlay_active());
+    return 1;
+}
+
+int l_steam_user_id(lua_State* L) {
+    const std::string id = wag::platform::steam::user_id();
+    if (id.empty()) {
+        lua_pushnil(L);
+    } else {
+        lua_pushlstring(L, id.data(), id.size());
+    }
+    return 1;
+}
+
+int l_steam_user_name(lua_State* L) {
+    const std::string name = wag::platform::steam::user_name();
+    if (name.empty()) {
+        lua_pushnil(L);
+    } else {
+        lua_pushlstring(L, name.data(), name.size());
+    }
+    return 1;
+}
+
+int l_steam_achievement_unlock(lua_State* L) {
+    const char* name = luaL_checkstring(L, 1);
+    lua_pushboolean(L, wag::platform::steam::achievement_unlock(name));
+    return 1;
+}
+
+int l_steam_achievement_is_unlocked(lua_State* L) {
+    const char* name = luaL_checkstring(L, 1);
+    bool unlocked = false;
+    const bool ok =
+        wag::platform::steam::achievement_is_unlocked(name, unlocked);
+    lua_pushboolean(L, unlocked);
+    lua_pushboolean(L, ok);
+    return 2;
+}
+
+int l_steam_stat_set(lua_State* L) {
+    const char* name = luaL_checkstring(L, 1);
+    const lua_Integer value = luaL_checkinteger(L, 2);
+    if (value < std::numeric_limits<std::int32_t>::min() ||
+        value > std::numeric_limits<std::int32_t>::max()) {
+        return luaL_error(L, "wag.steam.stat_set 的 value 超出 int32 范围");
+    }
+    lua_pushboolean(L, wag::platform::steam::stat_set_int(
+        name, static_cast<std::int32_t>(value)));
+    return 1;
+}
+
+int l_steam_stat_get(lua_State* L) {
+    const char* name = luaL_checkstring(L, 1);
+    std::int32_t value = 0;
+    if (!wag::platform::steam::stat_get_int(name, value)) {
+        lua_pushnil(L);
+    } else {
+        lua_pushinteger(L, static_cast<lua_Integer>(value));
+    }
+    return 1;
+}
+
+int l_steam_store_stats(lua_State* L) {
+    lua_pushboolean(L, wag::platform::steam::store_stats());
+    return 1;
+}
+
 void register_primitives(state& st, wag::engine& eng) {
     if (!st.is_created()) {
         wag::fail_internal("注册引擎原语时脚本状态尚未建立");
@@ -4400,6 +4478,26 @@ void register_primitives(state& st, wag::engine& eng) {
     lua_pushcclosure(L, (l_engine_exit), 0); lua_setfield(L, -2, "exit");
     lua_setfield(L, -2, "engine");
 
+    lua_createtable(L, 0, 9);
+    lua_pushcclosure(L, (l_steam_available), 0);
+    lua_setfield(L, -2, "available");
+    lua_pushcclosure(L, (l_steam_overlay_active), 0);
+    lua_setfield(L, -2, "overlay_active");
+    lua_pushcclosure(L, (l_steam_user_id), 0);
+    lua_setfield(L, -2, "user_id");
+    lua_pushcclosure(L, (l_steam_user_name), 0);
+    lua_setfield(L, -2, "user_name");
+    lua_pushcclosure(L, (l_steam_achievement_unlock), 0);
+    lua_setfield(L, -2, "achievement_unlock");
+    lua_pushcclosure(L, (l_steam_achievement_is_unlocked), 0);
+    lua_setfield(L, -2, "achievement_is_unlocked");
+    lua_pushcclosure(L, (l_steam_stat_set), 0);
+    lua_setfield(L, -2, "stat_set");
+    lua_pushcclosure(L, (l_steam_stat_get), 0);
+    lua_setfield(L, -2, "stat_get");
+    lua_pushcclosure(L, (l_steam_store_stats), 0);
+    lua_setfield(L, -2, "store_stats");
+    lua_setfield(L, -2, "steam");
 
     lua_createtable(L, 0, 0);
     lua_pushcclosure(L, (l_space_set_viewport), 0); lua_setfield(L, -2, "set_viewport");
