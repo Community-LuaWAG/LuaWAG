@@ -49,6 +49,10 @@ void pump();
                                            bool& unlocked);
 [[nodiscard]] bool stat_set_int(const std::string& name, std::int32_t value);
 [[nodiscard]] bool stat_get_int(const std::string& name, std::int32_t& value);
+[[nodiscard]] bool stat_set_float(const std::string& name, float value);
+[[nodiscard]] bool stat_get_float(const std::string& name, float& value);
+[[nodiscard]] bool stat_avg_rate(const std::string& name, float count,
+                                 double session_length);
 [[nodiscard]] bool store_stats();
 
 /// 取走回调队列。只在主线程调用；返回后队列为空。

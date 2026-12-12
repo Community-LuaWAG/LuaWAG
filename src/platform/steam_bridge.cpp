@@ -18,6 +18,9 @@ namespace {
 
 bool g_initialized = false;
 bool g_overlay_active = false;
+#if defined(WAG_HAVE_STEAM)
+std::uint64_t g_app_id = 0;
+#endif
 std::vector<event> g_events;
 
 #if defined(WAG_HAVE_STEAM)
@@ -48,7 +51,7 @@ public:
 };
 
 void stats_callback::OnUserStatsReceived(UserStatsReceived_t* callback) {
-    if (callback == nullptr) {
+    if (callback == nullptr || callback->m_nGameID != g_app_id) {
         return;
     }
     event ev;
@@ -58,7 +61,7 @@ void stats_callback::OnUserStatsReceived(UserStatsReceived_t* callback) {
 }
 
 void stats_callback::OnUserStatsStored(UserStatsStored_t* callback) {
-    if (callback == nullptr) {
+    if (callback == nullptr || callback->m_nGameID != g_app_id) {
         return;
     }
     event ev;
@@ -68,7 +71,7 @@ void stats_callback::OnUserStatsStored(UserStatsStored_t* callback) {
 }
 
 void stats_callback::OnAchievementStored(UserAchievementStored_t* callback) {
-    if (callback == nullptr) {
+    if (callback == nullptr || callback->m_nGameID != g_app_id) {
         return;
     }
     event ev;
@@ -154,6 +157,7 @@ init_result initialize() {
     if (result == k_ESteamAPIInitResult_OK) {
         g_initialized = true;
         g_overlay_active = false;
+        g_app_id = SteamUtils()->GetAppID();
         g_events.clear();
         g_overlay_callback = std::make_unique<overlay_callback>();
         g_stats_callback = std::make_unique<stats_callback>();
@@ -266,6 +270,50 @@ bool stat_get_int(const std::string& name, std::int32_t& value) {
 #else
     (void)name;
     value = 0;
+    return false;
+#endif
+}
+
+bool stat_set_float(const std::string& name, float value) {
+#if defined(WAG_HAVE_STEAM)
+    return g_initialized && !name.empty() &&
+           SteamUserStats()->SetStat(name.c_str(), value);
+#else
+    (void)name;
+    (void)value;
+    return false;
+#endif
+}
+
+bool stat_get_float(const std::string& name, float& value) {
+#if defined(WAG_HAVE_STEAM)
+    value = 0.0f;
+    if (!g_initialized || name.empty()) {
+        return false;
+    }
+    float got = 0.0f;
+    if (!SteamUserStats()->GetStat(name.c_str(), &got)) {
+        return false;
+    }
+    value = got;
+    return true;
+#else
+    (void)name;
+    value = 0.0f;
+    return false;
+#endif
+}
+
+bool stat_avg_rate(const std::string& name, float count,
+                   double session_length) {
+#if defined(WAG_HAVE_STEAM)
+    return g_initialized && !name.empty() &&
+           SteamUserStats()->UpdateAvgRateStat(name.c_str(), count,
+                                               session_length);
+#else
+    (void)name;
+    (void)count;
+    (void)session_length;
     return false;
 #endif
 }
