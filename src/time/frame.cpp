@@ -779,7 +779,7 @@ bool frame_pipeline::frame_due() const noexcept {
     return static_cast<double>(steady_now_ns()) >= next_due_ns_;
 }
 
-void frame_pipeline::wait_until_next_due(engine& eng) {
+void frame_pipeline::wait_until_next_due(engine& eng, int max_wait_ms) {
     const double now = static_cast<double>(steady_now_ns());
     const double wait_ns = next_due_ns_ - now;
 
@@ -803,6 +803,9 @@ void frame_pipeline::wait_until_next_due(engine& eng) {
     int wait_ms = static_cast<int>(wait_ns / 1'000'000.0);
     if (wait_ms < 1) {
         wait_ms = 1;
+    }
+    if (max_wait_ms > 0 && wait_ms > max_wait_ms) {
+        wait_ms = max_wait_ms;
     }
     eng.window().wait_events_or_timeout(wait_ms);
 }

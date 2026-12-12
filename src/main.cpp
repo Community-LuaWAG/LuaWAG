@@ -492,7 +492,11 @@ int main(int argc, char** argv) {
         //   泵到的事件会被本帧的阶段 3 消费 ⇒ 事件时序与搬之前一致（同帧可见）。
         //   若反过来（帧后等），所有事件都会晚一帧。
         while (true) {
+#if defined(WAG_HAVE_STEAM)
+            pipeline.wait_until_next_due(eng, 100);
+#else
             pipeline.wait_until_next_due(eng);
+#endif
 
 #if defined(WAG_HAVE_STEAM)
             wag::platform::steam::pump();

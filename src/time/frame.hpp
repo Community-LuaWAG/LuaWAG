@@ -354,12 +354,14 @@ struct frame_pipeline {
  /// 【调用形状（main 的循环）】
  /// @code
  /// while (true) {
- /// pipeline.wait_until_next_due(eng); // 等 + 泵
+ /// pipeline.wait_until_next_due(eng, 100); // 等 + 泵（Steam 构建限制单次等待）
  /// pipeline.run_one_frame(eng); // 12 阶段（阶段 3 消费刚泵到的事件）
  /// if (eng.exit_requested()) break;
  /// }
  /// @endcode
-    void wait_until_next_due(engine& eng);
+    /// max_wait_ms > 0 时把单次等待截断到该毫秒数；用于 Steam 回调泵的
+    /// 10Hz 下限。截断只影响等待切片，不改变 next_due_ns_。
+    void wait_until_next_due(engine& eng, int max_wait_ms = 0);
 
  /// 当前是否正在跑一帧（**重入守卫**，2026-11-14）。
  ///
