@@ -13,6 +13,35 @@
 #      ⇒ 而先接依赖再清语法问题，会让两件事的失败混在一起。
 # =============================================================================
 
+if(WAG_STEAM)
+    if(NOT WIN32)
+        message(FATAL_ERROR "WAG_STEAM 目前只支持 Windows x64")
+    endif()
+    if(WAG_NO_EXTERNAL_DEPS)
+        message(FATAL_ERROR "WAG_STEAM=ON 需要 WAG_NO_EXTERNAL_DEPS=OFF（Steam 版要真实窗口/GL）")
+    endif()
+    if(NOT WAG_STEAM_SDK_ROOT)
+        message(FATAL_ERROR "WAG_STEAM=ON 需要 -DWAG_STEAM_SDK_ROOT=<Steamworks SDK 根目录>")
+    endif()
+
+    set(_wag_steam_include "${WAG_STEAM_SDK_ROOT}/public")
+    set(WAG_STEAM_API_LIB "${WAG_STEAM_SDK_ROOT}/redistributable_bin/win64/steam_api64.lib")
+    set(WAG_STEAM_API_DLL "${WAG_STEAM_SDK_ROOT}/redistributable_bin/win64/steam_api64.dll")
+
+    if(NOT EXISTS "${_wag_steam_include}/steam/steam_api.h")
+        message(FATAL_ERROR "Steamworks SDK 头文件缺失：${_wag_steam_include}/steam/steam_api.h")
+    endif()
+    if(NOT EXISTS "${WAG_STEAM_API_LIB}" OR NOT EXISTS "${WAG_STEAM_API_DLL}")
+        message(FATAL_ERROR "Steamworks SDK win64 运行库缺失：${WAG_STEAM_SDK_ROOT}/redistributable_bin/win64")
+    endif()
+
+    add_library(wag_steam INTERFACE)
+    target_include_directories(wag_steam INTERFACE "${_wag_steam_include}")
+    target_link_libraries(wag_steam INTERFACE "${WAG_STEAM_API_LIB}")
+    target_compile_definitions(wag_steam INTERFACE WAG_HAVE_STEAM=1)
+    message(STATUS "LuaWAG: Steam enabled (${WAG_STEAM_SDK_ROOT})")
+endif()
+
 if(WAG_NO_EXTERNAL_DEPS)
     # -------------------------------------------------------------------------
     #  本阶段走这里。

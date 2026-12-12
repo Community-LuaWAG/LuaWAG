@@ -53,6 +53,15 @@ add_subdirectory(diagnostics)
 
 add_executable(LuaWAG main.cpp)
 
+# Steam 构建：把运行库放到 exe 同目录，并让 main.cpp 看到 WAG_HAVE_STEAM。
+if(TARGET wag_steam)
+    target_link_libraries(LuaWAG PRIVATE wag_steam)
+    add_custom_command(TARGET LuaWAG POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${WAG_STEAM_API_DLL}" $<TARGET_FILE_DIR:LuaWAG>
+        COMMENT "复制 steam_api64.dll 到框架目录")
+endif()
+
 # 【Debug 保留终端，Release 用 GUI 子系统】2026-11-19 定。
 #   Debug：CUI，开发者能看 stderr / printf。
 #   Release：GUI，双击不创建控制台；日志走 engine.log。

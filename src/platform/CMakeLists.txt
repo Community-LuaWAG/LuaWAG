@@ -24,10 +24,15 @@ add_library(wag_platform STATIC
     window.cpp
     window.hpp
     system_info.cpp
-    system_info.hpp)
+    system_info.hpp
+    steam_bridge.cpp
+    steam_bridge.hpp)
 
 target_include_directories(wag_platform PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(wag_platform PRIVATE wag_build_config)
+if(TARGET wag_steam)
+    target_link_libraries(wag_platform PUBLIC wag_steam)
+endif()
 if(WIN32)
     target_link_libraries(wag_platform PRIVATE user32)
 endif()

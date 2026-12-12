@@ -66,3 +66,15 @@ option(WAG_WARNINGS_AS_ERRORS "把编译告警当作错误（默认关）" OFF)
 # 【为什么默认 ON】因为开发期要能立刻看到脚本的改动。
 #   复制发生在每次构建之后（见 cmake/deploy_runtime.cmake）。
 option(WAG_DEPLOY_RUNTIME "把脚本复制到构建目录" ON)
+
+# -----------------------------------------------------------------------------
+#  WAG_STEAM
+# -----------------------------------------------------------------------------
+#
+# 作用：构建 Steam 版本。默认 OFF，非 Steam 构建不接触 SDK。
+#
+# 【它与 WAG_NO_EXTERNAL_DEPS 的关系】
+#   Steam 版需要真实窗口/GL 才能验证 Overlay，因此 WAG_STEAM=ON 时
+#   要求 WAG_NO_EXTERNAL_DEPS=OFF。
+option(WAG_STEAM "构建 Steam 版本（需要 Steamworks SDK 1.65）" OFF)
+set(WAG_STEAM_SDK_ROOT "" CACHE PATH "Steamworks SDK 根目录（含 public/steam 和 redistributable_bin）")

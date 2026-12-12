@@ -23,6 +23,7 @@
 #include "log/log.hpp"
 #include "platform/window.hpp"
 #include "platform/paths.hpp"
+#include "platform/steam_bridge.hpp"
 #include "platform/system_info.hpp"
 #include "script/state.hpp"
 #include "script/hook.hpp"
@@ -299,6 +300,20 @@ int main(int argc, char** argv) {
 
     wag::log::record("main", "LuaWAG 启动");
 
+#if defined(WAG_HAVE_STEAM)
+    // Steam 必须在窗口/GL 设备创建之前初始化；Overlay 依赖这个顺序。
+    {
+        const wag::platform::steam::init_result result =
+            wag::platform::steam::initialize();
+        if (!result.ok) {
+            wag::log::record("steam", "Steam 初始化失败：" + result.error);
+            wag::log::shutdown();
+            return 1;
+        }
+        wag::log::record("steam", "Steam 已初始化");
+    }
+#endif
+
     // -------------------------------------------------------------------------
     //  诊断导出开关
     //
@@ -520,6 +535,10 @@ int main(int argc, char** argv) {
     //    "退出进程"会让它无法被测试（测试里不该退出进程）。
     // -------------------------------------------------------------------------
     wag::shutdown_sequence(eng);
+
+#if defined(WAG_HAVE_STEAM)
+    wag::platform::steam::shutdown();
+#endif
 
     wag::log::record("engine", "引擎关闭");
     wag::log::shutdown();
