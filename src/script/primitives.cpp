@@ -4456,6 +4456,49 @@ int l_steam_store_stats(lua_State* L) {
     return 1;
 }
 
+int l_steam_poll(lua_State* L) {
+    const std::vector<wag::platform::steam::event> events =
+        wag::platform::steam::drain_events();
+
+    lua_createtable(L, static_cast<int>(events.size()), 0);
+    for (std::size_t i = 0; i < events.size(); ++i) {
+        const auto& ev = events[i];
+        lua_createtable(L, 0, 6);
+
+        const char* kind = "unknown";
+        switch (ev.kind) {
+        case wag::platform::steam::event_kind::overlay_changed:
+            kind = "overlay_changed";
+            break;
+        case wag::platform::steam::event_kind::user_stats_received:
+            kind = "user_stats_received";
+            break;
+        case wag::platform::steam::event_kind::user_stats_stored:
+            kind = "user_stats_stored";
+            break;
+        case wag::platform::steam::event_kind::achievement_stored:
+            kind = "achievement_stored";
+            break;
+        }
+
+        lua_pushstring(L, kind);
+        lua_setfield(L, -2, "kind");
+        lua_pushboolean(L, ev.active);
+        lua_setfield(L, -2, "active");
+        lua_pushinteger(L, ev.result);
+        lua_setfield(L, -2, "result");
+        lua_pushlstring(L, ev.name.data(), ev.name.size());
+        lua_setfield(L, -2, "name");
+        lua_pushinteger(L, ev.current);
+        lua_setfield(L, -2, "current");
+        lua_pushinteger(L, ev.max);
+        lua_setfield(L, -2, "max");
+
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
+
 void register_primitives(state& st, wag::engine& eng) {
     if (!st.is_created()) {
         wag::fail_internal("注册引擎原语时脚本状态尚未建立");
@@ -4478,7 +4521,7 @@ void register_primitives(state& st, wag::engine& eng) {
     lua_pushcclosure(L, (l_engine_exit), 0); lua_setfield(L, -2, "exit");
     lua_setfield(L, -2, "engine");
 
-    lua_createtable(L, 0, 9);
+    lua_createtable(L, 0, 10);
     lua_pushcclosure(L, (l_steam_available), 0);
     lua_setfield(L, -2, "available");
     lua_pushcclosure(L, (l_steam_overlay_active), 0);
@@ -4497,6 +4540,8 @@ void register_primitives(state& st, wag::engine& eng) {
     lua_setfield(L, -2, "stat_get");
     lua_pushcclosure(L, (l_steam_store_stats), 0);
     lua_setfield(L, -2, "store_stats");
+    lua_pushcclosure(L, (l_steam_poll), 0);
+    lua_setfield(L, -2, "poll");
     lua_setfield(L, -2, "steam");
 
     lua_createtable(L, 0, 0);
