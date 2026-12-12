@@ -1,7 +1,11 @@
 #include "platform/steam_bridge.hpp"
 
+#include <charconv>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -77,6 +81,36 @@ void stats_callback::OnAchievementStored(UserAchievementStored_t* callback) {
 
 std::unique_ptr<stats_callback> g_stats_callback;
 
+bool read_app_id(std::uint32_t& app_id, std::string& error) {
+    std::ifstream file("steam_appid.txt");
+    if (!file) {
+        return false;
+    }
+
+    std::string text;
+    std::getline(file, text);
+    while (!text.empty() &&
+           (text.back() == '\r' || text.back() == ' ' || text.back() == '\t')) {
+        text.pop_back();
+    }
+    if (text.empty()) {
+        error = "steam_appid.txt 为空";
+        return false;
+    }
+
+    std::uint32_t parsed = 0;
+    const char* begin = text.data();
+    const char* end = begin + text.size();
+    const auto result = std::from_chars(begin, end, parsed);
+    if (result.ec != std::errc{} || result.ptr != end || parsed == 0) {
+        error = "steam_appid.txt 无法解析为有效 AppID";
+        return false;
+    }
+
+    app_id = parsed;
+    return true;
+}
+
 std::string init_error_text(ESteamAPIInitResult result, const SteamErrMsg& err) {
     if (err[0] != '\0') {
         return std::string(err);
@@ -102,7 +136,17 @@ std::string init_error_text(ESteamAPIInitResult result, const SteamErrMsg& err) 
 init_result initialize() {
 #if defined(WAG_HAVE_STEAM)
     if (g_initialized) {
-        return {true, {}};
+        return {true, false, {}};
+    }
+
+    std::uint32_t app_id = 0;
+    std::string app_id_error;
+    if (read_app_id(app_id, app_id_error)) {
+        if (SteamAPI_RestartAppIfNecessary(app_id)) {
+            return {false, true, {}};
+        }
+    } else if (!app_id_error.empty()) {
+        return {false, false, app_id_error};
     }
 
     SteamErrMsg err{};
@@ -113,12 +157,12 @@ init_result initialize() {
         g_events.clear();
         g_overlay_callback = std::make_unique<overlay_callback>();
         g_stats_callback = std::make_unique<stats_callback>();
-        return {true, {}};
+        return {true, false, {}};
     }
 
-    return {false, init_error_text(result, err)};
+    return {false, false, init_error_text(result, err)};
 #else
-    return {false, "非 Steam 构建"};
+    return {false, false, "非 Steam 构建"};
 #endif
 }
 

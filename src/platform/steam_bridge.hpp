@@ -8,6 +8,7 @@ namespace wag::platform::steam {
 
 struct init_result {
     bool ok = false;
+    bool restart_requested = false;
     std::string error;
 };
 

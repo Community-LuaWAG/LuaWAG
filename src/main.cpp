@@ -305,6 +305,11 @@ int main(int argc, char** argv) {
     {
         const wag::platform::steam::init_result result =
             wag::platform::steam::initialize();
+        if (result.restart_requested) {
+            wag::log::record("steam", "Steam 要求通过 Steam 客户端重新启动");
+            wag::log::shutdown();
+            return 0;
+        }
         if (!result.ok) {
             wag::log::record("steam", "Steam 初始化失败：" + result.error);
             wag::log::shutdown();
