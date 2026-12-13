@@ -5,6 +5,74 @@
 
 ---
 
+## 0.3.0 — 2026-12-13（开发中）
+
+本版加入 Steamworks SDK 1.65 对接，并把引擎文档与官网展示内容分流。
+
+### 新增 / 变更
+
+#### Steam 独立构建
+
+- 新增 `WAG_STEAM` 构建开关；
+- Steam 构建链接 Steamworks SDK 1.65，并随包提供 `steam_api64.dll`；
+- 非 Steam 构建不链接 SDK、不要求 DLL、不要求 Steam 客户端；
+- 不做运行时动态加载 `steam_api64.dll` 的单 exe 双形态。
+
+#### 初始化与回调
+
+- `SteamAPI_RestartAppIfNecessary` / `SteamAPI_InitEx` 在窗口和 GL 设备创建之前执行；
+- 开发期 `steam_appid.txt` 支持；发行包不携带该文件；
+- 初始化失败时报告 Steam 返回的具体错误，无法识别时报告“未知错误”；
+- `SteamAPI_RunCallbacks` 在主线程泵，正常帧、暂停帧和最小化都有 10Hz 下限；
+- Steam 回调先进入 C++ 队列，Lua 通过 `wag.steam.poll()` 取事件，不直接回调进 Lua。
+
+#### Overlay
+
+- `GameOverlayActivated_t` 驱动显式 `steam_overlay` 暂停源；
+- Overlay 关闭只释放该源，不误松其他暂停源；
+- 不向 Lua 暴露完整暂停原因位图。
+
+#### Lua API
+
+新增最小 Steam API：
+
+```text
+wag.steam.available
+wag.steam.overlay_active
+wag.steam.user_id
+wag.steam.user_name
+wag.steam.achievement_unlock
+wag.steam.achievement_is_unlocked
+wag.steam.stats.set_int / get_int
+wag.steam.stats.set_float / get_float
+wag.steam.stats.update_avg_rate
+wag.steam.stats.store
+wag.steam.poll
+```
+
+统计支持 INT / FLOAT / AVGRATE 三种类型，并区分 `set` 与 `store`。
+
+#### 文档
+
+- 引擎侧保留通用文档，新增 Steam API 使用说明和原语表；
+- “玩法类暂停”等玩法内容从引擎文档移出，交由官网展示；
+- 官网增加更新日志、代码实例、增强库和作品展示入口。
+
+### 兼容性
+
+- 非 Steam 构建行为不变；
+- Lua 脚本 API 的新增部分只在 Steam 构建中返回真实结果，非 Steam 构建返回 `false` / `nil`；
+- `wag.steam.stat_set` 等旧扁平名字未保留别名。
+
+### 验证状态
+
+- Steam 构建初始化、Overlay、`steam_overlay` 暂停源和 480 已有成就已验证；
+- 统计真实写入、FLOAT / AVGRATE、`StoreStats` 回调和持久化仍需配置了 stats 的 AppID 做端到端验证。
+
+### 发行包
+
+0.3.0 发行包尚未构建和上传。
+
 ## 0.2.2 — 2026-12-11（更新）
 
 本版集中在诊断日志的生命周期管理，不改变 Lua API 和游戏逻辑。  
