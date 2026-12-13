@@ -219,6 +219,19 @@ wait_until_next_due(100ms)
 
 `RunCallbacks` 每 100ms 至少醒一次，即使目标帧率低于 10Hz，也不提前推进世界帧。
 
+注意：`wait_until_next_due` **不是纯 sleep**。拖拽期间，SDL 事件观察者会走：
+
+```text
+wait_events_or_timeout
+→ SDL event watch（engine.cpp::expose_watch）
+→ engine::tick_frame
+→ drag_tick
+→ run_one_frame
+```
+
+这条“拖拽补跑帧”发生在**外层 Steam 回调泵之前**。  
+所以不能把“Steam 回调总在阶段 1 之前”当成对所有 `run_one_frame` 都成立的不变量。
+
 ### 和 12 个阶段的关系
 
 `run_one_frame` 的阶段顺序是：
@@ -238,9 +251,9 @@ wait_until_next_due(100ms)
 12 present
 ```
 
-Steam 回调发生在阶段 1 **之前**。
+对**普通主循环帧**，Steam 回调发生在阶段 1 **之前**。
 
-因此：
+因此普通帧的 Overlay 打开路径是：
 
 ```text
 Overlay 打开
@@ -251,6 +264,9 @@ Overlay 打开
 → 阶段 6 跑 Pause，不跑 Main
 ```
 
+这里阶段 5/6 的结论仍然成立：  
+`stage_ext_logic` 无条件跑；`stage_main_logic` 按阶段 1 定格的 `fs.mode` 二选一。
+
 Overlay 关闭：
 
 ```text
@@ -258,6 +274,37 @@ Overlay 关闭：
 → release_pause(steam_overlay)
 → 下一帧阶段 1 读到 normal（前提是没有其他暂停源）
 ```
+
+### 拖拽补跑帧的例外
+
+拖拽中，`wait_until_next_due` 可能先跑一整帧，然后才返回外层主循环：
+
+```text
+wait_until_next_due
+  └─ wait_events_or_timeout
+       └─ SDL event watch（expose_watch）
+            └─ tick_frame → drag_tick → run_one_frame   ← 这里已经是阶段 1
+→ SteamAPI_RunCallbacks
+→ 处理 overlay_active
+→ 外层主循环再决定要不要 run_one_frame
+```
+
+因此拖拽补跑帧：
+
+```text
+可能读到上一次 pump 的 overlay_active
+刚到达的 Steam 事件要等这次 wait 返回后才处理
+```
+
+结论：
+
+```text
+Steam 回调在“普通主循环帧”之前
+不等于
+Steam 回调在“所有 stage 1”之前
+```
+
+这是当前实现的时序边界，不是 12 阶段重排，也不是 Steam 回调进了 Lua。
 
 ### 和 Lua 钩子的关系
 
