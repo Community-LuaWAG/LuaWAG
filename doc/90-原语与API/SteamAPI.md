@@ -305,69 +305,359 @@ SteamAPI_Init
 
 ## 五、Lua API
 
-### 状态与用户
+所有 Steam Lua API 都只能在主线程调用。  
+它们都挂在：
 
-```lua
-wag.steam.available()
-wag.steam.overlay_active()
-wag.steam.user_id()
-wag.steam.user_name()
+```text
+wag.steam
+wag.steam.stats
 ```
 
-### 成就
+`stats` 是 `wag.steam` 下的子表，不是另一套全局 API。
+
+### 函数总表
+
+| API | 作用 | 返回 |
+|---|---|---|
+| `available()` | Steam 是否初始化成功 | boolean |
+| `overlay_active()` | Overlay 当前是否打开 | boolean |
+| `user_id()` | 当前用户 SteamID64 | string / nil |
+| `user_name()` | 当前用户昵称 | string / nil |
+| `achievement_unlock(name)` | 标记成就待提交 | boolean |
+| `achievement_is_unlocked(name)` | 读取成就状态 | `unlocked, ok` |
+| `stats.set_int(name, value)` | 写 INT 统计 | boolean |
+| `stats.get_int(name)` | 读 INT 统计 | integer / nil |
+| `stats.set_float(name, value)` | 写 FLOAT 统计 | boolean |
+| `stats.get_float(name)` | 读 FLOAT 统计 | number / nil |
+| `stats.update_avg_rate(name, count, length)` | 更新 AVGRATE | boolean |
+| `stats.store()` | 提交待写入的统计/成就 | boolean |
+| `poll()` | 取 Steam 回调事件 | event[] |
+
+---
+
+### `wag.steam.available()`
 
 ```lua
-wag.steam.achievement_unlock(name)
-wag.steam.achievement_is_unlocked(name) -- unlocked, ok
+local ok = wag.steam.available()
 ```
 
-`achievement_unlock` 只标记待提交；真正提交要调用：
+判断 Steam 是否已经初始化成功。
+
+```text
+true  = SteamAPI_InitEx 成功
+false = 非 Steam 构建，或初始化失败
+```
+
+它不发起初始化，也不重试。  
+`on_game_init` 里就可以读；Steam 初始化早于 Lua。
+
+---
+
+### `wag.steam.overlay_active()`
+
+```lua
+local active = wag.steam.overlay_active()
+```
+
+返回最近一次 `GameOverlayActivated_t` 的 Overlay 状态。
+
+```text
+true  = Overlay 打开
+false = Overlay 关闭或从未收到事件
+```
+
+它不是“打开 Overlay”的命令，也不能用来主动关闭 Overlay。  
+Overlay 打开时引擎会按住 `steam_overlay` 暂停源；这个函数只供 Lua 读取状态。
+
+---
+
+### `wag.steam.user_id()`
+
+```lua
+local id = wag.steam.user_id()
+```
+
+返回当前用户的 **SteamID64 十进制字符串**。
+
+```text
+"7656119..."  = 已登录
+nil           = 未初始化或读取失败
+```
+
+不是 Lua number。  
+SteamID64 超过 Lua number 的安全整数范围，必须按字符串处理。
+
+---
+
+### `wag.steam.user_name()`
+
+```lua
+local name = wag.steam.user_name()
+```
+
+返回当前用户的 Steam 昵称（persona name）。
+
+```text
+"PlayerName" = 成功
+nil          = 未初始化或读取失败
+```
+
+昵称不是唯一 ID，不能拿它当账号标识。  
+需要唯一标识时用 `user_id()`。
+
+---
+
+### `wag.steam.achievement_unlock(name)`
+
+```lua
+local accepted = wag.steam.achievement_unlock("ACH_WIN_ONE_GAME")
+```
+
+把成就标记为“本地待提交”。
+
+```text
+true  = SetAchievement 接受了这个调用
+false = 未初始化、名字为空，或成就未配置/调用失败
+```
+
+重要：
+
+```text
+它不会立刻写入 Steam 后端
+它不会立刻弹成就
+```
+
+必须再调用：
 
 ```lua
 wag.steam.stats.store()
 ```
 
-### 统计
+才会提交。提交结果通过 `poll()` 的 `achievement_stored` 事件返回。
+
+`name` 必须是 Steamworks 后台配置的 API Name，不是显示名称。
+
+---
+
+### `wag.steam.achievement_is_unlocked(name)`
 
 ```lua
-wag.steam.stats.set_int(name, value)
-wag.steam.stats.get_int(name) -- integer / nil
-
-wag.steam.stats.set_float(name, value)
-wag.steam.stats.get_float(name) -- number / nil
-
-wag.steam.stats.update_avg_rate(name, count, session_length)
-wag.steam.stats.store()
+local unlocked, ok = wag.steam.achievement_is_unlocked("ACH_WIN_ONE_GAME")
 ```
 
-规则：
+返回两个值：
 
-- `get_*` 返回 `nil` 表示读取失败；
-- `store()` 返回 true 只表示提交请求被接受；
-- 最终结果看 `poll()` 的 `user_stats_stored`；
-- 未配置的 API Name 会失败；
-- 超出 min/max、违反 increment-only 会被 Steam 回退。
+```text
+unlocked = 成就是否已解锁
+ok       = 这次读取是否成功
+```
 
-### 事件
+四种结果：
+
+```text
+true,  true  已解锁，读取成功
+false, true  未解锁，读取成功
+false, false 读取失败（未初始化 / 名字为空 / API 名不存在）
+```
+
+不要只判断第一个返回值；`false` 可能是“未解锁”，也可能是“读不到”。
+
+---
+
+### `wag.steam.stats.set_int(name, value)`
+
+```lua
+local ok = wag.steam.stats.set_int("NumGames", 1)
+```
+
+写一个 **INT（32 位有符号整数）** 统计。
+
+```text
+true  = Steam 接受了本次 SetStat
+false = 未初始化、名字为空、类型不匹配或调用失败
+```
+
+约束：
+
+- `value` 必须是 Lua integer；
+- 必须落在 int32 范围内；
+- 超出后台 min/max、违反 increment-only 可能被 Steam 回退；
+- `true` 只代表内存里的待提交状态被接受，**不代表已保存**。
+
+保存要调用 `stats.store()`。
+
+---
+
+### `wag.steam.stats.get_int(name)`
+
+```lua
+local value = wag.steam.stats.get_int("NumGames")
+```
+
+读 INT 统计。
+
+```text
+integer = 读取成功（0 也是合法值）
+nil     = 读取失败
+```
+
+`nil` 不是 0。  
+没配置、名字错、stats 未就绪都会返回 `nil`。
+
+---
+
+### `wag.steam.stats.set_float(name, value)`
+
+```lua
+local ok = wag.steam.stats.set_float("FeetTraveled", 12.5)
+```
+
+写一个 **FLOAT** 统计。
+
+规则与 `set_int` 相同，但值必须是有限数：
+
+```text
+NaN / +Inf / -Inf 会被 Lua 侧拒绝
+```
+
+它同样只是写内存待提交状态，不自动保存。
+
+---
+
+### `wag.steam.stats.get_float(name)`
+
+```lua
+local value = wag.steam.stats.get_float("FeetTraveled")
+```
+
+读 FLOAT 统计。
+
+```text
+number = 读取成功
+nil    = 读取失败
+```
+
+`0.0` 是合法值，不等于 `nil`。
+
+---
+
+### `wag.steam.stats.update_avg_rate(name, count, session_length)`
+
+```lua
+local ok = wag.steam.stats.update_avg_rate("AvgPointsPerHour", 77, 0.225)
+```
+
+更新 **AVGRATE** 统计。
+
+参数：
+
+```text
+name           后台配置的 AVGRATE API Name
+count          本次会话的计数（如得分）
+session_length 本次会话时长，单位必须与后台 Window 一致
+```
+
+例如后台 `Window = 20.0` 的单位是小时，那么：
+
+```text
+session_length 也要用小时
+77 / 0.225 = 342.2 points/hour
+```
+
+结果由 Steam 按滑动窗口计算。
+
+它同样只更新内存待提交值，保存要 `stats.store()`。
+
+---
+
+### `wag.steam.stats.store()`
+
+```lua
+local accepted = wag.steam.stats.store()
+```
+
+提交所有待写入的统计和成就。
+
+```text
+true  = StoreStats 请求被接受
+false = 未初始化，或请求未被接受
+```
+
+重要：
+
+```text
+true ≠ 已经保存成功
+```
+
+它只是“提交请求被接受”。真正结果看 `poll()`：
 
 ```lua
 for _, ev in ipairs(wag.steam.poll()) do
-    -- ev.kind
-    -- ev.active
-    -- ev.result
-    -- ev.name
-    -- ev.current
-    -- ev.max
+    if ev.kind == "user_stats_stored" then
+        -- ev.result == 1 表示 k_EResultOK
+    elseif ev.kind == "achievement_stored" then
+        -- 成就已存储，可能触发 Steam 弹窗
+    end
 end
 ```
 
-事件类型：
+如果结果不是 OK，可能是：
 
 ```text
-overlay_changed
-user_stats_received
-user_stats_stored
-achievement_stored
+API Name 未配置
+类型不匹配
+超出 min/max
+违反 increment-only
+网络/客户端问题
+```
+
+---
+
+### `wag.steam.poll()`
+
+```lua
+local events = wag.steam.poll()
+```
+
+取走 C++ 回调队列里的所有事件，返回数组。  
+每次调用都会清空队列；不要在多处同时消费。
+
+事件：
+
+| `kind` | 额外字段 | 含义 |
+|---|---|---|
+| `overlay_changed` | `active` | Overlay 开关 |
+| `user_stats_received` | `result` | stats 读取回调 |
+| `user_stats_stored` | `result` | stats 提交回调 |
+| `achievement_stored` | `name`, `current`, `max` | 成就存储/进度 |
+
+`result` 是 Steam 的 `EResult` 数值，`1` 通常表示 `k_EResultOK`。
+
+建议在：
+
+```text
+ExtFrameFunc
+MainFrameFunc
+PauseFrameFunc
+```
+
+里主动 poll，不要期待回调直接调用 Lua。
+
+---
+
+### 非 Steam 构建
+
+同一张表仍然存在，方便脚本不用写条件分支，但：
+
+```lua
+wag.steam.available()                    -- false
+wag.steam.overlay_active()               -- false
+wag.steam.user_id()                      -- nil
+wag.steam.achievement_unlock("x")        -- false
+wag.steam.stats.set_int("x", 1)          -- false
+wag.steam.stats.get_int("x")             -- nil
+wag.steam.stats.store()                  -- false
+wag.steam.poll()                         -- {}
 ```
 
 ---
